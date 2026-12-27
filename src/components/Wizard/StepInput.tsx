@@ -181,7 +181,8 @@ export const StepInput: React.FC<StepInputProps> = ({
     initialProfile?.targetArea || "Tilakwadi / Congress Rd"
   );
   const [customBelagaviArea, setCustomBelagaviArea] = useState<string>("");
-  const [showBelagaviMap, setShowBelagaviMap] = useState<boolean>(true);
+  const [showBelagaviMap, setShowBelagaviMap] = useState<boolean>(false);
+  const [showMoreOptions, setShowMoreOptions] = useState<boolean>(false);
 
   const resolvedBelagaviArea = customBelagaviArea.trim() || belagaviArea;
 
@@ -210,30 +211,29 @@ export const StepInput: React.FC<StepInputProps> = ({
       setSelectedCategory("");
       setDomainsInput("");
       setBusinessType("");
-      setCustomContext("");
-      setSkillsInput("");
-      setTargetAudience("");
       return;
     }
+    const isPresetOrEmpty =
+      !customContext.trim() ||
+      INDUSTRY_CATEGORIES.some((c) => c.exampleProblem === customContext.trim());
     setSelectedCategory(cat.id);
     setDomainsInput(cat.domain);
     setBusinessType(cat.businessType);
-    setCustomContext(cat.exampleProblem);
-    setSkillsInput(cat.skills);
-    setTargetAudience(cat.audience);
+    if (isPresetOrEmpty) {
+      setCustomContext(cat.exampleProblem);
+    }
+    if (!skillsInput.trim()) setSkillsInput(cat.skills);
+    if (!targetAudience.trim()) setTargetAudience(cat.audience);
   };
 
   // Submit profile to synthesize tailored concepts
   const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!domainsInput.trim()) {
-      alert("Please select one of the 4 core sectors.");
-      return;
-    }
-    const domains = parseList(domainsInput, ["Food & Beverage"]);
-    const skills = parseList(skillsInput, ["Business Operations & Execution"]);
+    const resolvedDomainStr = domainsInput.trim() || "Food & Beverage";
+    const domains = parseList(resolvedDomainStr, ["Food & Beverage"]);
+    const skills = parseList(skillsInput, ["Business Operations & Local Sales"]);
 
-    const resolvedBusinessType = businessType || "Commercial Operations";
+    const resolvedBusinessType = businessType || "Food & Beverage / Cafe & Dining";
 
     const finalArea = customBelagaviArea.trim() || belagaviArea;
     const profile: FounderProfile = {
@@ -241,8 +241,8 @@ export const StepInput: React.FC<StepInputProps> = ({
       skills,
       businessType: resolvedBusinessType,
       interests: domains,
-      targetAudience: targetAudience.trim() || "Target Customers",
-      budget: budget.trim() || "₹5,00,000 - ₹25,00,000",
+      targetAudience: targetAudience.trim() || "Local Belagavi Customers",
+      budget: budget.trim() || "₹5,00,000 - ₹25,00,000 (Seed Angel)",
       timeframe: timeframe.trim() || "1-3 Months Full Beta",
       customContext: customContext.trim(),
       targetArea: finalArea,
@@ -320,70 +320,36 @@ export const StepInput: React.FC<StepInputProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Neat, Clean Header */}
-      <div className="text-center space-y-3">
+      <div className="text-center space-y-2.5">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-          <span>Step 1 of 6: Founder Profile, Location Map &amp; Venture Vision</span>
+          <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+          <span>Step 1 of 6: Tell Us Your Business Idea</span>
           {onOpenHelp && (
             <button
               type="button"
               onClick={onOpenHelp}
-              className="ml-2 pl-2 border-l border-blue-200 text-emerald-700 hover:text-emerald-800 flex items-center gap-1 font-bold text-[11px] transition"
-              title="Open 14-Stage Platform Help & Founder Support"
+              className="ml-2 pl-2 border-l border-blue-200 text-emerald-700 hover:text-emerald-800 flex items-center gap-1 font-bold text-[11px] transition cursor-pointer"
             >
               <HelpCircle className="w-3 h-3 text-emerald-600" />
               <span>Need Help?</span>
             </button>
           )}
         </div>
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
-          Check Your Business Idea in <span className="gradient-text">Belagavi</span>
+        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+          Plan Your Business in <span className="gradient-text">Belagavi</span>
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          See who your existing local competitors are, check market demand, and plan your business across Belagavi&apos;s 4 core sectors: Food &amp; Beverages, Education, Healthcare &amp; Wellness, and Construction &amp; Infrastructure.
+        <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
+          Pick a business type and your Belagavi area below to see nearby competitors, estimated earnings, and a simple step-by-step plan.
         </p>
       </div>
 
-      {/* 3-Step Quick Guide Banner (Clean White Card) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm text-left">
-        <div className="flex items-start gap-3">
-          <div className="w-7 h-7 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs flex items-center justify-center border border-blue-200 flex-shrink-0 mt-0.5 shadow-sm">1</div>
-          <div>
-            <span className="font-bold text-slate-900 text-xs block">1. Pick a Sector</span>
-            <span className="text-xs text-slate-600 leading-normal">Choose one of Belagavi&apos;s 4 core sectors below.</span>
-          </div>
-        </div>
-        <div className="flex items-start gap-3">
-          <div className="w-7 h-7 rounded-xl bg-cyan-50 text-cyan-700 font-bold text-xs flex items-center justify-center border border-cyan-200 flex-shrink-0 mt-0.5 shadow-sm">2</div>
-          <div>
-            <span className="font-bold text-slate-900 text-xs block">2. Select Your Area</span>
-            <span className="text-xs text-slate-600 leading-normal">Pick your area in Belagavi (e.g. Udyambag, Tilakwadi) and budget.</span>
-          </div>
-        </div>
-        <div className="flex items-start gap-3">
-          <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center border border-emerald-200 flex-shrink-0 mt-0.5 shadow-sm">3</div>
-          <div>
-            <span className="font-bold text-slate-900 text-xs block">3. See Competitors</span>
-            <span className="text-xs text-slate-600 leading-normal">See who is already operating there and how you can win.</span>
-          </div>
-        </div>
-      </div>
-
       {/* 1. Industry Category Picker Cards */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-              <Compass className="w-4 h-4 text-blue-600" />
-              <span>Select Core Sector *</span>
-              <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full font-mono font-semibold">
-                Belagavi 4 Focus Sectors
-              </span>
-            </label>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Choose one of the 4 designated sectors for Belagavi to auto-populate tailored templates.
-            </p>
-          </div>
+      <div className="space-y-2.5">
+        <div>
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+            <Compass className="w-4 h-4 text-blue-600" />
+            <span>1. Choose Your Business Type</span>
+          </label>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -424,396 +390,252 @@ export const StepInput: React.FC<StepInputProps> = ({
       {/* Form Container (Clean Crisp White Card) */}
       <form
         onSubmit={handleGenerate}
-        className="rounded-3xl p-6 sm:p-9 space-y-6 shadow-sm border border-slate-200 bg-white relative"
+        className="rounded-3xl p-5 sm:p-7 space-y-5 shadow-sm border border-slate-200 bg-white relative"
       >
-        {/* 1. Core Idea / Problem Statement (Full Width) */}
+        {/* 2. Belagavi Area Selector (Clean & Simple) */}
+        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-rose-600" />
+              <span>2. Which Area in Belagavi?</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowBelagaviMap(!showBelagaviMap)}
+              className="px-3 py-1.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer border bg-white text-slate-700 border-slate-300 hover:bg-slate-100 self-start sm:self-auto"
+            >
+              <MapPin className="w-3.5 h-3.5 text-rose-600" />
+              <span>{showBelagaviMap ? "Hide Map" : "View Area on Map"}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <select
+                value={belagaviArea}
+                onChange={(e) => {
+                  setBelagaviArea(e.target.value);
+                  if (e.target.value !== "custom") {
+                    setCustomBelagaviArea("");
+                  }
+                }}
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 font-semibold focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition cursor-pointer shadow-sm"
+              >
+                {BELAGAVI_AREAS.filter((a) => a.id !== "all").map((a) => (
+                  <option key={a.id} value={a.name}>
+                    📍 {a.name} ({a.pincode})
+                  </option>
+                ))}
+                <option value="All Belagavi (Full City)">🌐 All Belagavi (Full City)</option>
+                <option value="custom">✏️ Type Another Street / Area...</option>
+              </select>
+            </div>
+
+            <div>
+              <input
+                type="text"
+                value={customBelagaviArea}
+                onChange={(e) => {
+                  setCustomBelagaviArea(e.target.value);
+                  if (belagaviArea !== "custom") {
+                    setBelagaviArea("custom");
+                  }
+                }}
+                placeholder="Or type street / colony (e.g. Angol, Hindwadi)..."
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition shadow-sm"
+              />
+            </div>
+          </div>
+
+          {/* Embedded Belagavi Google Maps (Hidden by default so page stays simple) */}
+          {showBelagaviMap && (
+            <div className="pt-2 animate-in fade-in duration-300">
+              <BelagaviGoogleMap
+                mapOnly={true}
+                activeSector={activeSectorKey}
+                initialArea={resolvedBelagaviArea}
+                onAreaChange={(areaName) => {
+                  setBelagaviArea(areaName);
+                  setCustomBelagaviArea("");
+                  setTargetLocation((prev) => ({
+                    ...(prev || BELAGAVI_LOCATION),
+                    city: areaName.includes("All") ? "Belagavi (Belgaum)" : `Belagavi (${areaName})`,
+                    keyHubs: [areaName, ...(BELAGAVI_LOCATION.keyHubs || [])],
+                  }));
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* 3. Idea Description */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+          <label className="text-xs font-bold text-slate-800 flex items-center justify-between flex-wrap gap-1">
             <span className="flex items-center gap-1.5">
-              <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-              What business do you want to start? (Your Idea)
+              <Lightbulb className="w-4 h-4 text-amber-500" />
+              3. Describe Your Business Idea (Optional)
             </span>
-            <span className="text-[10px] text-slate-600 font-mono bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">Optional / Leave blank for automatic suggestions</span>
+            <span className="text-[11px] text-slate-500 font-normal">
+              Leave blank to get ready-made ideas
+            </span>
           </label>
           <textarea
-            rows={3}
+            rows={2}
             value={customContext}
             onChange={(e) => setCustomContext(e.target.value)}
-            placeholder="Briefly describe your idea (e.g. Specialty coffee cafe near colleges, robotics coaching center for school students, physiotherapy & recovery clinic, or precast modular pavers)..."
+            placeholder="Example: A cozy cafe near colleges, a graphic design & animation studio, a wellness clinic, or an interior contracting firm..."
             className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition resize-none leading-relaxed shadow-sm"
           />
         </div>
 
-        {/* 2-Column Clean Entries Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {/* Target Industry & Domains */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-blue-600" />
-              Business Sector *
+        {/* 4. Budget in Indian Rupees */}
+        <div className="space-y-2.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <IndianRupee className="w-4 h-4 text-cyan-600" />
+              4. Approximate Budget
             </label>
-            <input
-              type="text"
-              required
-              value={domainsInput}
-              onChange={(e) => setDomainsInput(e.target.value)}
-              placeholder="e.g. Food & Beverage, Education, Healthcare & Wellness, Construction & Infrastructure"
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition shadow-sm"
-            />
-            <span className="text-[10px] text-slate-500">Core Belagavi sector</span>
+            <span className="text-[10px] text-cyan-800 font-semibold px-2 py-0.5 rounded bg-cyan-100 border border-cyan-200">
+              In ₹ Rupees
+            </span>
           </div>
-
-          {/* Business Model / Type */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-blue-600" />
-              Type of Business *
-            </label>
-            <select
-              value={businessType}
-              onChange={(e) => setBusinessType(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition shadow-sm cursor-pointer"
-            >
-              <option value="" disabled className="text-slate-500">
-                Select business type...
-              </option>
-              <option value="Food & Beverage / Cafe & Dining">
-                🍽️ Food &amp; Beverage / Cafe &amp; Dining
-              </option>
-              <option value="Education & Coaching Institutes">
-                🎓 Education &amp; Coaching Institutes
-              </option>
-              <option value="Healthcare Clinics & Wellness Centers">
-                🏥 Healthcare Clinics &amp; Wellness Centers
-              </option>
-              <option value="Construction & Infrastructure / Turnkey Contracting">
-                🏗️ Construction &amp; Infrastructure / Turnkey Contracting
-              </option>
-            </select>
-            <span className="text-[10px] text-slate-500">How your business operates</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {BUDGET_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => setBudget(p.value)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition border cursor-pointer ${
+                  budget === p.value
+                    ? "bg-[#243d78] border-[#12224d] text-white shadow-sm"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {/* Founder Skills & Strengths */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <Rocket className="w-3.5 h-3.5 text-emerald-600" />
-              Your Experience &amp; Skills *
-            </label>
-            <input
-              type="text"
-              required
-              value={skillsInput}
-              onChange={(e) => setSkillsInput(e.target.value)}
-              placeholder="e.g. Cooking, Teaching, Sales, Construction, Managing staff..."
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition shadow-sm"
-            />
-            <span className="text-[10px] text-slate-500">Skills you or your partners bring</span>
-          </div>
+        {/* Optional Extra Details Toggle */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowMoreOptions(!showMoreOptions)}
+            className="text-xs font-semibold text-[#243d78] hover:underline flex items-center gap-1 cursor-pointer"
+          >
+            <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showMoreOptions ? "rotate-90" : ""}`} />
+            <span>{showMoreOptions ? "Hide Extra Details" : "Add Extra Details (Name, Skills, Customers, Timeline — Optional)"}</span>
+          </button>
 
-          {/* Target Customer Segment */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-cyan-600" />
-              Who Will Be Your Customers? *
-            </label>
-            <input
-              type="text"
-              required
-              value={targetAudience}
-              onChange={(e) => setTargetAudience(e.target.value)}
-              placeholder="e.g. Families, College students, Office workers, Homeowners..."
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/15 transition shadow-sm"
-            />
-            <span className="text-[10px] text-slate-500">Main customer group</span>
-          </div>
-
-          {/* Founder's Email / Gmail */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-emerald-600" />
-                Founder&apos;s Email / Gmail
-              </span>
-              <span className="text-[10px] text-emerald-700 font-mono font-medium">For Dossier &amp; Alerts</span>
-            </label>
-            <div className="relative">
-              <input
-                type="email"
-                value={founderEmail}
-                onChange={(e) => setFounderEmail(e.target.value)}
-                placeholder="founder@gmail.com"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition shadow-sm"
-              />
-              <Mail className="w-4 h-4 text-emerald-600 absolute left-3 top-2.5 pointer-events-none" />
-            </div>
-            <span className="text-[10px] text-slate-500">Associated with your 14-stage validation dossier</span>
-          </div>
-
-          {/* Launch Timeframe */}
-          <div className="space-y-1.5 sm:col-span-2">
-            <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-pink-600" />
-              When Do You Plan to Start? *
-            </label>
-            <select
-              value={timeframe}
-              onChange={(e) => setTimeframe(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-pink-600 focus:ring-2 focus:ring-pink-600/15 transition shadow-sm cursor-pointer"
-            >
-              <option value="" disabled className="text-slate-500">
-                Select timeframe...
-              </option>
-              {TIMEFRAME_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-            <span className="text-[10px] text-slate-500">Target launch timeline</span>
-          </div>
-
-          {/* Budget in Indian Rupees */}
-          <div className="space-y-2 sm:col-span-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                <IndianRupee className="w-3.5 h-3.5 text-cyan-600" />
-                Your Investment Budget (in ₹ Rupees) *
-              </label>
-              <span className="text-[10px] text-cyan-800 font-mono font-semibold px-2 py-0.5 rounded bg-cyan-100 border border-cyan-200">INR (Indian Rupee - ₹)</span>
-            </div>
-            <div className="relative">
-              <input
-                type="text"
-                required
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="e.g. ₹5,00,000, ₹10 Lakhs, ₹25 Lakhs..."
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/15 transition font-medium shadow-sm"
-              />
-              <IndianRupee className="w-4 h-4 text-cyan-600 absolute left-3 top-3 pointer-events-none" />
-            </div>
-            {/* Rupee Quick Pill Presets */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Presets:</span>
-              {BUDGET_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => setBudget(p.value)}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-all duration-200 border ${
-                    budget === p.value
-                      ? "bg-blue-600 border-blue-600 text-white font-semibold shadow-sm ring-1 ring-blue-600/30"
-                      : "bg-white text-slate-700 border-slate-200 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-100"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Target Launch Hub / Ecosystem with Free Google Maps Belagavi Competitor Radar */}
-          <div className="space-y-3 sm:col-span-2 bg-slate-50 p-4 sm:p-5 rounded-3xl border border-slate-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Globe2 className="w-4 h-4 text-blue-600" />
-                  <span>City: Belagavi (Belgaum), Karnataka</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          {showMoreOptions && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200 animate-in fade-in duration-200">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                  Business Name (Optional)
                 </label>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Local competitor information and market sizes mapped specifically for Belagavi.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBelagaviMap(!showBelagaviMap)}
-                  className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer border ${
-                    showBelagaviMap
-                      ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-                  }`}
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{showBelagaviMap ? "Hide Map" : "View Belagavi Map"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Dedicated Belagavi Area / Neighborhood Input Selector */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-200/90 shadow-sm space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-rose-600" />
-                  <span>Select Your Area in Belagavi *</span>
-                  <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full font-mono font-semibold">
-                    Local Area
-                  </span>
-                </label>
-                <span className="text-[11px] text-slate-500 font-medium">
-                  Active Area: <strong className="text-blue-700">{resolvedBelagaviArea}</strong>
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Area Dropdown */}
-                <div>
-                  <select
-                    value={belagaviArea}
-                    onChange={(e) => {
-                      setBelagaviArea(e.target.value);
-                      if (e.target.value !== "custom") {
-                        setCustomBelagaviArea("");
-                      }
-                    }}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 font-semibold focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition cursor-pointer shadow-sm"
-                  >
-                    {BELAGAVI_AREAS.filter((a) => a.id !== "all").map((a) => (
-                      <option key={a.id} value={a.name}>
-                        📍 {a.name} ({a.pincode})
-                      </option>
-                    ))}
-                    <option value="All Belagavi (Full City)">🌐 All Belagavi (Full City)</option>
-                    <option value="custom">✏️ Other Specific Street / Colony...</option>
-                  </select>
-                </div>
-
-                {/* Custom Area / Street Input */}
-                <div>
-                  <input
-                    type="text"
-                    value={customBelagaviArea}
-                    onChange={(e) => {
-                      setCustomBelagaviArea(e.target.value);
-                      if (belagaviArea !== "custom") {
-                        setBelagaviArea("custom");
-                      }
-                    }}
-                    placeholder={
-                      belagaviArea === "custom"
-                        ? "Type street / colony (e.g. Angol, Hindwadi 3rd Cross, Peeranwadi)..."
-                        : "Or type custom street / colony here..."
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition shadow-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Quick Area Shortcuts */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase font-mono mr-1">Quick Select:</span>
-                {["Tilakwadi / Congress Rd", "Udyambag & Machhe", "Nehru Nagar / JNMC", "Camp & College Road", "Khade Bazar & Shahapur", "Kakati (NH-48 Belt)", "Sadashiv Nagar / Civil Hospital"].map((areaName) => (
-                  <button
-                    key={areaName}
-                    type="button"
-                    onClick={() => {
-                      setBelagaviArea(areaName);
-                      setCustomBelagaviArea("");
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border cursor-pointer ${
-                      belagaviArea === areaName && !customBelagaviArea
-                        ? "bg-blue-600 border-blue-600 text-white shadow-sm"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
-                    }`}
-                  >
-                    {areaName.split(" ")[0]}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Quick Metrics Bar for Belagavi */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-              <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] shadow-sm">
-                <span className="text-slate-500 block text-[9px] uppercase font-mono font-semibold">Territory</span>
-                <span className="text-slate-900 font-bold truncate block">{resolvedBelagaviArea}</span>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] shadow-sm">
-                <span className="text-slate-500 block text-[9px] uppercase font-mono font-semibold">Ecosystem Score</span>
-                <span className="text-emerald-700 font-bold">86/100 (Tier-2 Hub)</span>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] shadow-sm">
-                <span className="text-slate-500 block text-[9px] uppercase font-mono font-semibold">Talent Corridor</span>
-                <span className="text-slate-900 font-semibold truncate">VTU &amp; KLE Medical Hub</span>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] shadow-sm">
-                <span className="text-slate-500 block text-[9px] uppercase font-mono font-semibold">Est. CAC Range</span>
-                <span className="text-emerald-700 font-bold">₹2,500 - ₹5,800</span>
-              </div>
-            </div>
-
-            {/* Embedded Belagavi Google Maps (Map Only - Clean, no competitor cards during input) */}
-            {showBelagaviMap && (
-              <div className="pt-2 animate-in fade-in duration-300">
-                <BelagaviGoogleMap
-                  mapOnly={true}
-                  activeSector={activeSectorKey}
-                  initialArea={resolvedBelagaviArea}
-                  onAreaChange={(areaName) => {
-                    setBelagaviArea(areaName);
-                    setCustomBelagaviArea("");
-                    setTargetLocation((prev) => ({
-                      ...(prev || BELAGAVI_LOCATION),
-                      city: areaName.includes("All") ? "Belagavi (Belgaum)" : `Belagavi (${areaName})`,
-                      keyHubs: [areaName, ...(BELAGAVI_LOCATION.keyHubs || [])],
-                    }));
-                  }}
+                <input
+                  type="text"
+                  value={startupName}
+                  onChange={(e) => setStartupName(e.target.value)}
+                  placeholder="e.g. KalaKriti Design Studio"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 transition shadow-sm"
                 />
               </div>
-            )}
-          </div>
 
-          {/* Optional: Startup Name (if already decided) */}
-          <div className="space-y-1.5 sm:col-span-2 pt-2 border-t border-slate-200">
-            <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                Startup Name (Optional)
-              </span>
-              <span className="text-[10px] text-slate-500">Leave blank if exploring concepts</span>
-            </label>
-            <input
-              type="text"
-              value={startupName}
-              onChange={(e) => setStartupName(e.target.value)}
-              placeholder="e.g. LedgerPulse AI, OmniCare Health, DevPulse"
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition shadow-sm"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-pink-600" />
+                  When Do You Plan to Open?
+                </label>
+                <select
+                  value={timeframe}
+                  onChange={(e) => setTimeframe(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-blue-600 transition shadow-sm cursor-pointer"
+                >
+                  <option value="">Choose timeline...</option>
+                  {TIMEFRAME_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Rocket className="w-3.5 h-3.5 text-emerald-600" />
+                  Your Skills &amp; Experience
+                </label>
+                <input
+                  type="text"
+                  value={skillsInput}
+                  onChange={(e) => setSkillsInput(e.target.value)}
+                  placeholder="e.g. Designing, Teaching, Cooking, Sales..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 transition shadow-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-cyan-600" />
+                  Who Will Buy From You?
+                </label>
+                <input
+                  type="text"
+                  value={targetAudience}
+                  onChange={(e) => setTargetAudience(e.target.value)}
+                  placeholder="e.g. Students, Families, Local Shops..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 transition shadow-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                  Your Email (for saving reports)
+                </label>
+                <input
+                  type="email"
+                  value={founderEmail}
+                  onChange={(e) => setFounderEmail(e.target.value)}
+                  placeholder="yourname@gmail.com"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 transition shadow-sm"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Action Button Row */}
         <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-end gap-3">
-          {/* Direct validation button if user entered a specific name/problem */}
           {customContext.trim().length > 10 && (
             <button
               type="button"
               onClick={handleDirectValidate}
               disabled={isLoading}
-              className="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+              className="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer whitespace-nowrap"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Validate This Exact Concept Directly</span>
+              <span>Check This Exact Idea Now</span>
             </button>
           )}
 
-          {/* Primary Action Button (Royal Blue from Karnataka SSP Portal) */}
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white font-semibold text-xs sm:text-sm shadow-md border border-[#12224d] transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white font-semibold text-xs sm:text-sm shadow-md border border-[#12224d] transition flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             {isLoading ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Finding Local Competitors &amp; Checking Market...</span>
+                <span>Checking Your Idea...</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-blue-200" />
-                <span>Check Competitors &amp; Market Potential</span>
+                <span>Next: See Ideas &amp; Competitors</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

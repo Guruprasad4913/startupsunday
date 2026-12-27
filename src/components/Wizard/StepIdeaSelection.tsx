@@ -379,13 +379,13 @@ export const StepIdeaSelection: React.FC<StepIdeaSelectionProps> = ({
             <form onSubmit={handleAddCustomIdea} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <label className="font-semibold text-slate-800">Business Name *</label>
+                  <label className="font-semibold text-slate-800">Business Idea Title *</label>
                   <input
                     type="text"
                     required
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
-                    placeholder="e.g. Belagavi Fresh Kitchen"
+                    placeholder="e.g. Fresh Home-Style Tiffin & Millet Meal Kitchen"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 shadow-sm transition"
                   />
                 </div>

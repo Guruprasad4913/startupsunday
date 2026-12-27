@@ -133,7 +133,7 @@ export interface MarketValidation {
 }
 
 export interface CloudArchitectureComponent {
-  category: "Frontend & Edge" | "API Gateway & Auth" | "AI & Core Compute" | "Database & Storage" | "3rd-Party APIs";
+  category: string;
   name: string;
   details: string;
   cloudIcon: "aws" | "gcp" | "azure" | "api" | "db" | "ai";
@@ -213,7 +213,7 @@ export interface FeasibilityReport {
   mvpRecommendation?: MVPRecommendation;
   businessRoadmap?: BusinessRoadmap;
   cloudArchitecture: {
-    recommendedProvider: "AWS" | "Google Cloud" | "Microsoft Azure" | "Hybrid Cloud";
+    recommendedProvider: string;
     compute: string;
     database: string;
     aiInference: string;
@@ -275,6 +275,7 @@ export interface InvestmentFundingAsk {
 export interface StartupProject {
   id: string;
   createdAt: string;
+  updatedAt?: string;
   userId?: string;
   username?: string;
   founderProfile: FounderProfile;

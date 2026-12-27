@@ -57,6 +57,59 @@ export function getSavedProjects(username?: string): StartupProject[] {
   }
 }
 
+export function getLocalRoleProjects(user?: User | null): StartupProject[] {
+  if (typeof window === "undefined" || !user) return [];
+  if (user.role !== "investor" && user.role !== "admin") {
+    return getSavedProjects(user.username);
+  }
+
+  const projectMap = new Map<string, StartupProject>();
+  const ingestList = (list: StartupProject[]) => {
+    list.forEach((p) => {
+      if (!p || !p.id || !p.selectedIdea) return;
+      if (user.role === "investor") {
+        const isSeeking = p.isPublishedForInvestors === true || p.fundingAsk?.seekingFunding === true;
+        if (!isSeeking) return;
+      }
+      const existing = projectMap.get(p.id);
+      if (!existing) {
+        projectMap.set(p.id, p);
+      } else {
+        const existingTime = new Date(existing.fundingAsk?.publishedAt || existing.updatedAt || existing.createdAt).getTime() || 0;
+        const nextTime = new Date(p.fundingAsk?.publishedAt || p.updatedAt || p.createdAt).getTime() || 0;
+        if (nextTime >= existingTime) {
+          projectMap.set(p.id, p);
+        }
+      }
+    });
+  };
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      if (key.startsWith("startup_validator_vault_user_") || key === VAULT_STORAGE_KEY_LEGACY) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) ingestList(parsed);
+        } catch {
+          // ignore malformed entry
+        }
+      }
+    }
+  } catch (e) {
+    console.warn("Failed reading local role vaults:", e);
+  }
+
+  return Array.from(projectMap.values()).sort((a, b) => {
+    const aTime = new Date(a.fundingAsk?.publishedAt || a.updatedAt || a.createdAt).getTime() || 0;
+    const bTime = new Date(b.fundingAsk?.publishedAt || b.updatedAt || b.createdAt).getTime() || 0;
+    return bTime - aTime;
+  });
+}
+
 export async function saveProjectToVault(
   project: StartupProject,
   currentUser?: User | null
@@ -85,6 +138,7 @@ export async function saveProjectToVault(
       ...project,
       username: activeUsername || "founder",
       userId: activeUserId || `usr-${activeUsername || "founder"}`,
+      updatedAt: new Date().toISOString(),
     };
 
     // 1. Instant local persistence in user-scoped key
@@ -94,18 +148,20 @@ export async function saveProjectToVault(
     const updated = [enrichedProject, ...filtered];
     localStorage.setItem(userKey, JSON.stringify(updated));
 
-    // 2. Persist to MongoDB backend asynchronously with user tagging
-    fetch("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        project: enrichedProject,
-        username: enrichedProject.username,
-        userId: enrichedProject.userId,
-      }),
-    }).catch((err) => {
-      console.warn("MongoDB background sync note:", err?.message || err);
-    });
+    // 2. Persist to MongoDB backend
+    try {
+      await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project: enrichedProject,
+          username: enrichedProject.username,
+          userId: enrichedProject.userId,
+        }),
+      });
+    } catch (err: any) {
+      console.warn("MongoDB sync note:", err?.message || err);
+    }
   } catch (e) {
     console.error("Failed to save project to vault", e);
   }
@@ -199,27 +255,31 @@ export async function syncVaultWithDatabase(
     if (user.role) params.set("role", user.role);
 
     const res = await fetch(`/api/projects?${params.toString()}`);
-    if (!res.ok) return getSavedProjects(user.username);
+    if (!res.ok) return getLocalRoleProjects(user);
 
     const data = await res.json();
     if (data.success && Array.isArray(data.projects)) {
-      const local = getSavedProjects(user.username);
+      const local = getLocalRoleProjects(user);
       const projectMap = new Map<string, StartupProject>();
       local.forEach((p) => projectMap.set(p.id, p));
       data.projects.forEach((p: StartupProject) => projectMap.set(p.id, p));
 
-      const merged = Array.from(projectMap.values()).sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      const merged = Array.from(projectMap.values()).sort((a, b) => {
+        const aTime = new Date(a.fundingAsk?.publishedAt || a.updatedAt || a.createdAt).getTime() || 0;
+        const bTime = new Date(b.fundingAsk?.publishedAt || b.updatedAt || b.createdAt).getTime() || 0;
+        return bTime - aTime;
+      });
 
-      const userKey = getVaultStorageKey(user.username);
-      localStorage.setItem(userKey, JSON.stringify(merged));
+      if (user.role !== "investor" && user.role !== "admin") {
+        const userKey = getVaultStorageKey(user.username);
+        localStorage.setItem(userKey, JSON.stringify(merged));
+      }
       return merged;
     }
   } catch (err) {
     console.warn("Could not sync with MongoDB database, using local cache:", err);
   }
-  return currentUser?.username ? getSavedProjects(currentUser.username) : [];
+  return getLocalRoleProjects(currentUser);
 }
 
 export function exportProjectAsMarkdown(project: StartupProject): string {

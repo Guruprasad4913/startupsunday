@@ -48,11 +48,11 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
 
   // Interactive Scoring Engine State
   const defaultFactors = feasibility.scoringEngine?.factors || [
-    { id: "tech", name: "Technical Feasibility", score: 86, weight: 20, impact: "Positive", rationale: "Serverless cloud primitives and verified API (Application Programming Interface) models ensure rapid buildability." },
-    { id: "market", name: "Market Demand & Timing", score: 84, weight: 25, impact: "Positive", rationale: "Strong sector CAGR (Compound Annual Growth Rate) and acute customer urgency create an open commercial window." },
-    { id: "financial", name: "Unit Economics & Monetization", score: 85, weight: 25, impact: "Positive", rationale: "High gross software margin (84%+) and 11.3x LTV : CAC (Lifetime Value to Customer Acquisition Cost Ratio) ensure capital efficiency." },
-    { id: "regulatory", name: "Regulatory & Compliance Moat", score: 76, weight: 15, impact: "Neutral", rationale: "Clear path through regional regulatory sandboxes with proactive data privacy." },
-    { id: "execution", name: "Speed to MVP (Minimum Viable Product) Velocity", score: 80, weight: 15, impact: "Positive", rationale: "4-week rapid sprint roadmap utilizing low-code accelerators enables fast time-to-market." },
+    { id: "tech", name: "Easy to Set Up", score: 86, weight: 20, impact: "Positive", rationale: "Uses straightforward, reliable tools and everyday setup that is easy to launch and run." },
+    { id: "market", name: "Customer Demand", score: 84, weight: 25, impact: "Positive", rationale: "Strong yearly growth and steady local need make this a good time to open." },
+    { id: "financial", name: "Profit & Pricing", score: 85, weight: 25, impact: "Positive", rationale: "Healthy profit margins mean you recover your marketing and running costs quickly." },
+    { id: "regulatory", name: "Licenses & Rules", score: 76, weight: 15, impact: "Neutral", rationale: "Standard local shop registrations and safety approvals are straightforward to complete." },
+    { id: "execution", name: "How Fast You Can Start", score: 80, weight: 15, impact: "Positive", rationale: "You can start small with a starter version in a few weeks instead of waiting months." },
   ];
 
   const [factors, setFactors] = useState<ScoringFactor[]>(defaultFactors);
@@ -63,8 +63,19 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
     factors.reduce((sum, f) => sum + (f.score * f.weight), 0) / (totalWeight || 1)
   );
 
-  // Dynamic Runway Calculator State
-  const [blendedPrice, setBlendedPrice] = useState<number>(89);
+  // Dynamic Runway Calculator State (strictly in Indian Rupees ₹)
+  const initialRupeePrice = React.useMemo(() => {
+    const tierPrice =
+      feasibility.revenueModel?.pricingTiers?.find((t) => t.highlighted)?.price ||
+      feasibility.revenueModel?.pricingTiers?.[0]?.price ||
+      "";
+    const parsed = parseInt(tierPrice.replace(/[^0-9]/g, ""), 10);
+    if (!isNaN(parsed) && parsed >= 100) return parsed;
+    if (!isNaN(parsed) && parsed > 0 && parsed < 100) return Math.round(parsed * 85);
+    return 1500;
+  }, [feasibility.revenueModel]);
+
+  const [blendedPrice, setBlendedPrice] = useState<number>(initialRupeePrice);
   const [monthlyGrowthRate, setMonthlyGrowthRate] = useState<number>(25);
 
   const calculateProjectedRunway = () => {
@@ -72,11 +83,19 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
     const months = ["M1", "M2", "M3", "M4", "M6", "M8", "M10", "M12"];
     return months.map((m) => {
       const revenue = Math.round(users * blendedPrice);
-      const cost = Math.round(400 + users * 8 + (revenue * 0.12));
+      const baseOverhead = Math.min(25000, Math.round(users * blendedPrice * 0.35));
+      const cost = Math.round(baseOverhead + revenue * 0.38);
       const margin = revenue > cost ? Math.round(((revenue - cost) / revenue) * 100) : 0;
       users = Math.round(users * (1 + monthlyGrowthRate / 100));
       return { month: m, users, revenue, cost, margin };
     });
+  };
+
+  const formatRupeesCompact = (val: number) => {
+    if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
+    if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
+    if (val >= 1000) return `₹${Math.round(val / 1000)}k`;
+    return `₹${val}`;
   };
 
   const dynamicRunway = calculateProjectedRunway();
@@ -90,33 +109,33 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Step Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#243d78] text-xs font-semibold mb-2">
             <Activity className="w-3.5 h-3.5" />
-            Step 4 of 6: Business Feasibility &amp; Monthly Costs
+            Step 4 of 6: Business Score &amp; Monthly Costs
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Practical Feasibility Check for <span className="text-[#243d78]">{idea.name}</span>
+            Can This Business Work? Check for <span className="text-[#243d78]">{idea.name}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Overall business viability score, expected monthly revenue and expenses, and key risks to watch out for.
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            See your overall business score, setup plan, monthly income and expenses, and risks to watch out for.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-shrink-0">
           <button
             onClick={onBack}
-            className="px-3.5 py-2 rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition text-xs font-medium flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition text-xs font-medium flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
           </button>
           <button
             onClick={onNext}
-            className="px-5 py-2.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white text-xs sm:text-sm font-semibold shadow-sm border border-[#12224d] transition flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white text-xs sm:text-sm font-semibold shadow-sm border border-[#12224d] transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <span>Next: Step-by-Step Launch Plan</span>
+            <span>Next: Launch Plan</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -169,14 +188,14 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-2.5 max-w-lg">
             <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
               <span className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                Institutional Viability Index
+                Overall Business Score
               </span>
               <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-sm flex items-center gap-1">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
                 {feasibility.verdict}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#243d78] border border-blue-200">
-                Top Decile Venture
+                Strong Business Idea
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
@@ -191,7 +210,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             <div key={f.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center hover:border-slate-300 transition shadow-sm">
               <div className="text-xs text-slate-600 truncate font-semibold">{f.name.split(" ")[0]}</div>
               <div className="text-base font-extrabold text-[#243d78] font-mono mt-0.5">{f.score}%</div>
-              <div className="text-[10px] text-slate-500 font-mono">Weight: {f.weight}%</div>
+              <div className="text-[10px] text-slate-500 font-mono">Importance: {f.weight}%</div>
             </div>
           ))}
         </div>
@@ -203,9 +222,9 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <CheckCircle className="w-4 h-4 text-emerald-600" />
         </div>
         <div className="space-y-1 text-xs">
-          <span className="font-bold text-slate-900 block text-sm">Understanding Your Viability Score ({calculatedViabilityScore}/100)</span>
+          <span className="font-bold text-slate-900 block text-sm">What Your Score Means ({calculatedViabilityScore}/100)</span>
           <p className="text-slate-600 leading-relaxed">
-            A score above 75 indicates high commercial viability. This evaluation combines 5 weighted factors: Market Demand, Execution Complexity, Defensibility (Moat), Unit Economics, and Operational Risk. Explore the tabs below for cloud hosting cost estimates, unit economics simulation, and risk mitigation.
+            Any score above 75 means this is a practical, money-making business idea. We check 5 simple things: Customer Demand, Ease of Setup, Why Customers Pick You, Profit Margins, and Everyday Risks. Use the tabs below to check setup costs, monthly income, and how to handle risks.
           </p>
         </div>
       </div>
@@ -221,7 +240,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           }`}
         >
           <Award className="w-4 h-4 text-[#243d78]" />
-          1. Viability Scoring ({calculatedViabilityScore}/100)
+          1. Overall Score ({calculatedViabilityScore}/100)
         </button>
         <button
           onClick={() => setActiveTab("cloud")}
@@ -232,9 +251,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           }`}
         >
           <Cloud className="w-4 h-4 text-[#243d78]" />
-          {idea.businessType && idea.businessType !== "Tech & Software"
-            ? "2. Operations & Setup Plan"
-            : "2. Technical & Setup Plan"}
+          2. Setup &amp; Tools Needed
         </button>
         <button
           onClick={() => setActiveTab("revenue")}
@@ -245,7 +262,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           }`}
         >
           <IndianRupee className="w-4 h-4 text-[#243d78]" />
-          3. Monthly Revenue &amp; Cost Simulator
+          3. Monthly Income &amp; Expenses
         </button>
         <button
           onClick={() => setActiveTab("risks")}
@@ -256,7 +273,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           }`}
         >
           <AlertTriangle className="w-4 h-4 text-amber-600" />
-          4. Key Risks &amp; Solutions
+          4. Risks &amp; How to Avoid Them
         </button>
       </div>
 
@@ -267,14 +284,14 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Award className="w-4 h-4 text-[#243d78]" />
-                Algorithmic Scoring Engine &amp; Multi-Factor Weights
+                Score Breakdown (Adjust What Matters Most to You)
               </h3>
               <p className="text-xs text-slate-600">
-                Adjust sliders to model customized founder risk preferences and see instant score re-calculation.
+                Move the sliders below based on your priorities to see how your overall score changes right away.
               </p>
             </div>
             <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              Active Viability Index: {calculatedViabilityScore}/100
+              Current Score: {calculatedViabilityScore}/100
             </span>
           </div>
 
@@ -298,7 +315,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                   {/* Weight Slider Control */}
                   <div className="flex items-center gap-3 self-end sm:self-center bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
                     <span className="text-[11px] text-slate-600 font-medium">
-                      Weight: <strong className="text-[#243d78] font-mono">{factor.weight}%</strong>
+                      Importance: <strong className="text-[#243d78] font-mono">{factor.weight}%</strong>
                     </span>
                     <input
                       type="range"
@@ -327,10 +344,10 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2.5">
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              Scoring Engine Institutional Synthesis
+              Final Summary
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              With a composite viability score of <strong className="text-emerald-700 font-bold">{calculatedViabilityScore}/100</strong>, this startup idea exceeds the top-quartile viability benchmark (Minimum institutional hurdle: 75/100). The combination of healthy operating unit economics, practical operational deployability, and favorable market window qualifies this venture as an institutional <span className="text-emerald-800 font-semibold">&quot;Strong Go&quot;</span>.
+              With a score of <strong className="text-emerald-700 font-bold">{calculatedViabilityScore}/100</strong>, this business idea beats our 75/100 pass mark. Healthy profit margins, simple daily operations, and steady local demand make this a <span className="text-emerald-800 font-semibold">&quot;Strong Go&quot;</span> idea.
             </p>
           </div>
         </div>
@@ -343,20 +360,16 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                {idea.businessType && idea.businessType !== "Tech & Software"
-                  ? "Operational & Systems Core"
-                  : "Recommended Cloud Provider"}
+                Recommended Setup
               </span>
-              <div className="text-base sm:text-lg font-bold text-slate-900 mt-1.5 flex items-center gap-2">
-                <Cloud className="w-5 h-5 text-[#243d78]" />
-                {feasibility.cloudArchitecture.recommendedProvider}
+              <div className="text-sm sm:text-base font-bold text-slate-900 mt-1.5 flex items-center gap-2">
+                <Cloud className="w-5 h-5 text-[#243d78] flex-shrink-0" />
+                <span>{feasibility.cloudArchitecture.recommendedProvider}</span>
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                {idea.businessType && idea.businessType !== "Tech & Software"
-                  ? "MVP Ops & Setup Cost"
-                  : "MVP Monthly Cloud Cost"}
+                Tools &amp; Software (Start)
               </span>
               <div className="text-base sm:text-lg font-bold text-emerald-700 mt-1.5 font-mono">
                 {feasibility.cloudArchitecture.estimatedMonthlyCloudCost.mvp}
@@ -364,7 +377,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                Growth Stage (10k Users)
+                Tools &amp; Software (Growing)
               </span>
               <div className="text-base sm:text-lg font-bold text-[#243d78] mt-1.5 font-mono">
                 {feasibility.cloudArchitecture.estimatedMonthlyCloudCost.growth}
@@ -372,7 +385,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                Scale Stage (100k+ Users)
+                Tools &amp; Software (Full Scale)
               </span>
               <div className="text-base sm:text-lg font-bold text-blue-900 mt-1.5 font-mono">
                 {feasibility.cloudArchitecture.estimatedMonthlyCloudCost.scale}
@@ -384,9 +397,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-3">
             <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#243d78]" />
-              {idea.businessType && idea.businessType !== "Tech & Software"
-                ? "Operational & Systems Architecture Blueprint (5 Tiers)"
-                : "Cloud Infrastructure Topology Blueprint (5 Tiers)"}
+              5 Parts of Your Business Setup
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
               {feasibility.cloudArchitecture.diagramComponents.map((comp, idx) => (
@@ -402,7 +413,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                     <p className="text-[11px] text-slate-600 leading-relaxed">{comp.details}</p>
                   </div>
                   <div className="pt-2.5 border-t border-slate-100 text-[10px] text-slate-400 font-mono flex items-center justify-between">
-                    <span>Tier 0{idx + 1}</span>
+                    <span>Part 0{idx + 1}</span>
                     <div className="w-1.5 h-1.5 rounded-full bg-[#243d78]" />
                   </div>
                 </div>
@@ -414,7 +425,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-3">
             <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <Cpu className="w-4 h-4 text-[#243d78]" />
-              Essential Third-Party APIs &amp; Integration Tiers
+              Helpful Tools &amp; Services You Need
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {feasibility.cloudArchitecture.thirdPartyAPIs.map((api, idx) => (
@@ -443,7 +454,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                CAC (Customer Acquisition Cost)
+                Cost to Get 1 Customer
               </span>
               <div className="text-base sm:text-lg font-bold text-amber-700 mt-1 font-mono">
                 {feasibility.revenueModel.keyUnitEconomics.cacEstimate}
@@ -451,7 +462,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                LTV (Customer Lifetime Value)
+                Total Sales Per Customer
               </span>
               <div className="text-base sm:text-lg font-bold text-emerald-700 mt-1 font-mono">
                 {feasibility.revenueModel.keyUnitEconomics.ltvEstimate}
@@ -459,7 +470,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                LTV : CAC Ratio
+                Sales vs. Ad Cost Ratio
               </span>
               <div className="text-base sm:text-lg font-bold text-[#243d78] mt-1 font-mono">
                 {feasibility.revenueModel.keyUnitEconomics.ltvCacRatio}
@@ -467,7 +478,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
             </div>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-slate-300 transition">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                Gross Software Margin
+                Profit Margin
               </span>
               <div className="text-base sm:text-lg font-bold text-blue-900 mt-1 font-mono">
                 {feasibility.revenueModel.keyUnitEconomics.grossMargin}
@@ -479,7 +490,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-3">
             <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <IndianRupee className="w-4 h-4 text-emerald-600" />
-              Recommended Commercial Pricing Structure
+              Suggested Pricing Plans
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {feasibility.revenueModel.pricingTiers.map((tier, idx) => (
@@ -498,7 +509,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                       </span>
                       {tier.highlighted && (
                         <span className="text-[10px] bg-[#243d78] text-white font-bold px-2.5 py-0.5 rounded-full shadow-sm">
-                          Recommended
+                          Most Popular
                         </span>
                       )}
                     </div>
@@ -526,24 +537,27 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Sliders className="w-4 h-4 text-[#243d78]" />
-                  Interactive 12-Month Runway &amp; ARR Simulator
+                  12-Month Income &amp; Expense Calculator
                 </h4>
                 <p className="text-xs text-slate-600">
-                  Simulate dynamic subscriber growth and average revenue per account.
+                  Test different average prices and customer growth speeds to see when your business makes profit.
                 </p>
               </div>
 
-              <div className="flex items-center gap-4 text-xs">
+              <div className="flex items-center gap-4 text-xs flex-wrap">
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-600 font-medium">Blended ARPU:</span>
-                  <input
-                    type="number"
-                    min="10"
-                    max="500"
-                    value={blendedPrice}
-                    onChange={(e) => setBlendedPrice(parseInt(e.target.value) || 29)}
-                    className="w-16 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 text-slate-900 font-bold font-mono text-xs focus:outline-none focus:border-blue-600"
-                  />
+                  <span className="text-slate-600 font-medium">Avg. Price / Buyer (₹):</span>
+                  <div className="flex items-center bg-slate-50 border border-slate-300 rounded-lg px-2 focus-within:border-blue-600">
+                    <span className="text-slate-500 font-bold text-xs mr-1">₹</span>
+                    <input
+                      type="number"
+                      min="50"
+                      max="100000"
+                      value={blendedPrice}
+                      onChange={(e) => setBlendedPrice(parseInt(e.target.value, 10) || 1500)}
+                      className="w-20 py-1 bg-transparent text-slate-900 font-bold font-mono text-xs focus:outline-none"
+                    />
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-slate-600 font-medium">Growth:</span>
@@ -555,7 +569,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                     onChange={(e) => setMonthlyGrowthRate(parseInt(e.target.value) || 15)}
                     className="w-14 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 text-[#243d78] font-bold font-mono text-xs focus:outline-none focus:border-blue-600"
                   />
-                  <span className="text-slate-500 font-mono">% MoM</span>
+                  <span className="text-slate-500 font-mono">% per month</span>
                 </div>
               </div>
             </div>
@@ -565,10 +579,10 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                   <BarChart3 className="w-3.5 h-3.5 text-[#243d78]" />
-                  Monthly Revenue vs Operating Cost Trajectory
+                  Monthly Sales vs. Monthly Expenses
                 </span>
                 <span className="text-[10px] text-blue-900 font-mono bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                  Breakeven &amp; Scaling Curves
+                  Profit &amp; Growth Chart
                 </span>
               </div>
 
@@ -593,13 +607,13 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                     />
                     <YAxis
                       stroke="#94a3b8"
-                      tickFormatter={(val) => `$${(val / 1000).toFixed(0)}k`}
+                      tickFormatter={(val) => formatRupeesCompact(Number(val))}
                       tick={{ fill: "#64748b", fontSize: 11 }}
                     />
                     <Tooltip
                       formatter={(val: any, name: any) => [
-                        `$${Number(val).toLocaleString()}`,
-                        name === "revenue" ? "Projected Revenue" : "Operating Cost",
+                        `₹${Number(val).toLocaleString("en-IN")}`,
+                        name === "revenue" ? "Expected Income" : "Monthly Expenses",
                       ]}
                       labelFormatter={(label) => `Month: ${label}`}
                       contentStyle={{
@@ -615,7 +629,7 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
                       wrapperStyle={{ fontSize: "11px", paddingTop: "6px" }}
                       formatter={(value) => (
                         <span className="text-slate-700 font-medium">
-                          {value === "revenue" ? "Projected Revenue ($)" : "Estimated Operating & Cloud Cost ($)"}
+                          {value === "revenue" ? "Expected Monthly Sales" : "Monthly Running Costs"}
                         </span>
                       )}
                     />
@@ -645,9 +659,9 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
               {dynamicRunway.map((item, idx) => (
                 <div key={idx} className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center space-y-1 hover:border-slate-300 transition shadow-sm">
                   <span className="text-[10px] text-slate-500 font-bold uppercase block font-mono">{item.month}</span>
-                  <div className="text-xs font-bold text-emerald-700 font-mono">${item.revenue.toLocaleString()}</div>
-                  <div className="text-[10px] text-slate-500 font-mono">{item.users} Accts</div>
-                  <div className="text-[9px] text-[#243d78] font-semibold font-mono">{item.margin}% Margin</div>
+                  <div className="text-xs font-bold text-emerald-700 font-mono">₹{item.revenue.toLocaleString("en-IN")}</div>
+                  <div className="text-[10px] text-slate-500 font-mono">{item.users} Buyers</div>
+                  <div className="text-[9px] text-[#243d78] font-semibold font-mono">{item.margin}% Profit</div>
                 </div>
               ))}
             </div>
@@ -662,55 +676,55 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-3">
             <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600" />
-              Visual 2x2 Risk Assessment Matrix (Severity vs Probability)
+              Common Business Risks &amp; How to Handle Them
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* High Severity / High Probability */}
               <div className="p-5 rounded-3xl bg-rose-50/70 border border-rose-200 space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between text-xs font-bold text-rose-800 uppercase tracking-wider">
-                  <span>High Severity · High Probability</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-mono font-semibold border border-rose-200">Critical Priority</span>
+                  <span>Big Impact · Likely</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-mono font-semibold border border-rose-200">Watch Closely</span>
                 </div>
-                <p className="text-xs font-bold text-slate-900">Competitor Duplication &amp; Incumbent Speed</p>
+                <p className="text-xs font-bold text-slate-900">Other Businesses Copying Your Idea</p>
                 <p className="text-[11px] text-slate-700 leading-relaxed">
-                  <strong className="text-rose-800">Mitigation:</strong> Accelerate proprietary workflow integrations and private enterprise data lock-in that creates high switching barriers.
+                  <strong className="text-rose-800">How to handle it:</strong> Build strong trust with regular customers, keep your quality steady, and offer personal service that big competitors don&apos;t match.
                 </p>
               </div>
 
               {/* High Severity / Low Probability */}
               <div className="p-5 rounded-3xl bg-amber-50/70 border border-amber-200 space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between text-xs font-bold text-amber-800 uppercase tracking-wider">
-                  <span>High Severity · Low Probability</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono font-semibold border border-amber-200">Containment Plan</span>
+                  <span>Big Impact · Less Likely</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono font-semibold border border-amber-200">Backup Plan</span>
                 </div>
-                <p className="text-xs font-bold text-slate-900">Model Hallucination &amp; Erroneous Automated Actions</p>
+                <p className="text-xs font-bold text-slate-900">Mistakes in Orders, Billing, or Service Quality</p>
                 <p className="text-[11px] text-slate-700 leading-relaxed">
-                  <strong className="text-amber-800">Mitigation:</strong> Enforce deterministic ground-truth verification loops with human-in-the-loop approval thresholds on irreversible mutations.
+                  <strong className="text-amber-800">How to handle it:</strong> Keep a simple daily checklist to double-check orders and bills before customers receive them.
                 </p>
               </div>
 
               {/* Low Severity / High Probability */}
               <div className="p-5 rounded-3xl bg-blue-50/70 border border-blue-200 space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between text-xs font-bold text-[#243d78] uppercase tracking-wider">
-                  <span>Medium Severity · High Probability</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#243d78] text-[10px] font-mono font-semibold border border-blue-200">Operational Guardrail</span>
+                  <span>Medium Impact · Common</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#243d78] text-[10px] font-mono font-semibold border border-blue-200">Daily Habit</span>
                 </div>
-                <p className="text-xs font-bold text-slate-900">API Rate Limiting &amp; Latency Bottlenecks</p>
+                <p className="text-xs font-bold text-slate-900">Slow Service During Busy Hours</p>
                 <p className="text-[11px] text-slate-700 leading-relaxed">
-                  <strong className="text-[#243d78]">Mitigation:</strong> Deploy Redis semantic caching layer with asynchronous background queue workers.
+                  <strong className="text-[#243d78]">How to handle it:</strong> Prepare popular items early and schedule extra help during peak evening or weekend hours.
                 </p>
               </div>
 
               {/* Low Severity / Low Probability */}
               <div className="p-5 rounded-3xl bg-emerald-50/70 border border-emerald-200 space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between text-xs font-bold text-emerald-800 uppercase tracking-wider">
-                  <span>Low Severity · Low Probability</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-mono font-semibold border border-emerald-200">Standard Monitoring</span>
+                  <span>Small Impact · Rare</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-mono font-semibold border border-emerald-200">Routine Check</span>
                 </div>
-                <p className="text-xs font-bold text-slate-900">Cloud Infrastructure Cost Runaway</p>
+                <p className="text-xs font-bold text-slate-900">Unexpected Jump in Monthly Bills</p>
                 <p className="text-[11px] text-slate-700 leading-relaxed">
-                  <strong className="text-emerald-800">Mitigation:</strong> Serverless pay-as-you-go architecture with hard spend limits and automated billing anomaly alerts.
+                  <strong className="text-emerald-800">How to handle it:</strong> Review your rent, tools, and ad costs every week and set a strict monthly spending cap.
                 </p>
               </div>
             </div>
@@ -720,16 +734,16 @@ export const StepCloudFeasibility: React.FC<StepCloudFeasibilityProps> = ({
           <div className="space-y-3 pt-2">
             <h4 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
               <FileCheck className="w-4 h-4 text-emerald-600" />
-              Comprehensive Risk Mitigation Strategy Table
+              Full List of Risks &amp; Simple Fixes
             </h4>
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700 uppercase text-[10px] tracking-wider border-b border-slate-200 font-mono">
                   <tr>
-                    <th className="px-4 py-3.5 font-semibold">Identified Risk Factor</th>
-                    <th className="px-4 py-3.5 font-semibold">Probability</th>
-                    <th className="px-4 py-3.5 font-semibold">Severity</th>
-                    <th className="px-4 py-3.5 font-semibold text-[#243d78]">Concrete Mitigation Plan</th>
+                    <th className="px-4 py-3.5 font-semibold">Risk to Watch</th>
+                    <th className="px-4 py-3.5 font-semibold">How Likely</th>
+                    <th className="px-4 py-3.5 font-semibold">Impact</th>
+                    <th className="px-4 py-3.5 font-semibold text-[#243d78]">How to Handle It</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">

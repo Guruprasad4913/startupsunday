@@ -79,10 +79,20 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
   const [activeSector, setActiveSector] = useState<"food" | "education" | "healthcare" | "construction">(detectedSector);
 
   const initialArea = React.useMemo(() => {
-    return profile?.targetArea || validation.competitors[0]?.locality || "all";
+    const raw = profile?.targetArea || validation.competitors[0]?.locality || "all";
+    return normalizeBelagaviAreaQuery(raw) || "all";
   }, [profile?.targetArea, validation.competitors]);
 
   const [activeArea, setActiveArea] = useState<string>(initialArea);
+
+  const activeAreaDisplayName = React.useMemo(() => {
+    const found = BELAGAVI_AREAS.find((a) => a.id === activeArea);
+    return found ? found.name : activeArea;
+  }, [activeArea]);
+
+  const ideaContext = React.useMemo(() => {
+    return `${idea.name} ${idea.tagline || ""} ${idea.problemStatement || ""} ${idea.solution || ""} ${idea.businessType || ""} ${(idea.tags || []).join(" ")}`;
+  }, [idea]);
 
   // Synchronize when idea changes
   React.useEffect(() => {
@@ -92,16 +102,16 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
   // Synchronize when profile targetArea changes
   React.useEffect(() => {
     if (profile?.targetArea) {
-      setActiveArea(profile.targetArea);
+      setActiveArea(normalizeBelagaviAreaQuery(profile.targetArea) || "all");
     }
   }, [profile?.targetArea]);
 
-  // Compute live competitors from Belagavi database for the current sector and area
+  // Compute live competitors from Belagavi database for the current sector, area, and course focus
   const sectorBelagaviData = React.useMemo(() => {
-    return filterBelagaviCompetitors(activeSector, activeArea);
-  }, [activeSector, activeArea]);
+    return filterBelagaviCompetitors(activeSector, activeArea, ideaContext);
+  }, [activeSector, activeArea, ideaContext]);
 
-  // Ensure battlecards strictly show authentic Belagavi competitors for the selected sector & area
+  // Ensure battlecards strictly show authentic, relevant Belagavi competitors for the selected sector, area & course
   const currentCompetitorList = React.useMemo(() => {
     const isGenericOrNational = validation.competitors.some(
       (c) =>
@@ -118,8 +128,29 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
         (c.fundingOrScale || "").toLowerCase().includes("series c")
     );
 
-    // If active sector changed via map tabs, or if validation has generic national competitors, use real Belagavi sector data
-    if (isGenericOrNational || activeSector !== detectedSector || (activeArea && activeArea !== "all")) {
+    const isMedicalCourse = /medical|mbbs|neet|nursing|paramedical|dental|clinical/i.test(ideaContext);
+    const hasMismatchedMedicalCollege =
+      activeSector === "education" &&
+      !isMedicalCourse &&
+      validation.competitors.some((c) => {
+        const n = (c.name || "").toLowerCase();
+        return (
+          n.includes("jnmc") ||
+          n.includes("kaher") ||
+          n.includes("kle academy") ||
+          n.includes("medical college") ||
+          n.includes("bims paramedical")
+        );
+      });
+
+    // If active sector changed, education course filtering applies, or validation has generic/mismatched competitors, use filtered Belagavi sector data
+    if (
+      isGenericOrNational ||
+      hasMismatchedMedicalCollege ||
+      activeSector === "education" ||
+      activeSector !== detectedSector ||
+      (activeArea && activeArea !== "all")
+    ) {
       return sectorBelagaviData.competitors;
     }
 
@@ -133,7 +164,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
     }
 
     return sectorBelagaviData.competitors;
-  }, [validation.competitors, activeSector, detectedSector, sectorBelagaviData, activeArea]);
+  }, [validation.competitors, activeSector, detectedSector, sectorBelagaviData, activeArea, ideaContext]);
 
   // Filtered competitors for tab 2
   const displayedCompetitors = React.useMemo(() => {
@@ -180,10 +211,114 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
 
   const {
     competitorComparisonMatrix,
-    targetUserAnalysis,
+    targetUserAnalysis: rawTargetUserAnalysis,
     regionalMarketDynamics,
     targetSegments,
   } = validation;
+
+  // Always guarantee non-empty customer & outreach analysis (never blank even if Gemini omitted targetUserAnalysis)
+  const targetUserAnalysis = React.useMemo(() => {
+    const areaLabel = activeAreaDisplayName || "Belagavi";
+    const fallbackPersonaTitle = idea.targetPersona?.title || profile?.targetAudience || "Local Belagavi Customers";
+    const fallbackPainPoints =
+      idea.targetPersona?.painPoints && idea.targetPersona.painPoints.length > 0
+        ? idea.targetPersona.painPoints
+        : [
+            `Hard to find reliable, high-quality ${idea.domain || "service"} options nearby in ${areaLabel}`,
+            "Lack of transparent pricing and clear quality standards at older outlets",
+            "Inconvenient booking, follow-up, or support options",
+          ];
+
+    const fallback = {
+      personaName: fallbackPersonaTitle,
+      roleTitle: fallbackPersonaTitle.split(" at ")[0] || "Main Buyer",
+      organizationType: profile?.targetAudience || `${BELAGAVI_SECTORS[activeSector]?.label || idea.domain} Buyers in ${areaLabel}`,
+      acutePainPoints: fallbackPainPoints,
+      buyingTriggerMoments: [
+        `Looking for a trusted, modern option right in ${areaLabel}`,
+        "Hearing good word-of-mouth reviews from friends, classmates, or neighbors",
+        "Wanting clear pricing, convenient timings, and personal attention",
+      ],
+      willingnessToPayRange: idea.targetPersona?.willingnessToPay || "₹500 - ₹5,000 / visit or month",
+      decisionMakers: [
+        "Direct Customer / Household Decision Maker",
+        "Parents or Family Members (for education & family services)",
+        "Local Team or Business Owners (for bulk/group orders)",
+      ],
+      acquisitionChannels: [
+        {
+          channel: `Google Maps & Local Search in ${areaLabel}`,
+          effectiveness: "High" as const,
+          estimatedCac: "₹150 - ₹400 / customer",
+        },
+        {
+          channel: "Instagram Reels, Local Groups & WhatsApp Sharing",
+          effectiveness: "High" as const,
+          estimatedCac: "₹200 - ₹500 / customer",
+        },
+        {
+          channel: "Walk-in Demos, Free Trials & Referral Discounts",
+          effectiveness: "Medium" as const,
+          estimatedCac: "₹100 - ₹300 / customer",
+        },
+      ],
+      adoptionFriction: `New customers in ${areaLabel} may hesitate to switch from places they already know until they see your quality first-hand.`,
+      retentionDrivers: [
+        "Consistent, friendly service and clean space every single visit",
+        "WhatsApp updates, membership perks, and quick personal support",
+        "Fair pricing with visible results and honest care",
+      ],
+    };
+
+    if (!rawTargetUserAnalysis) return fallback;
+
+    const looksLikeFakePersonName = (val?: string) => {
+      if (!val) return true;
+      const t = val.trim();
+      if (/customer|buyer|family|families|student|patient|athlete|fitness|enthusiast|parent|resident|owner|shop|clinic|hospital|contractor|builder|professional|worker|college|youth|senior|adult|household|member|user|people|client|local|belagavi|enterprise|business/i.test(t)) {
+        return false;
+      }
+      const words = t.split(/\s+/);
+      return words.length >= 2 && words.length <= 3 && words.every((w) => /^[A-Z][a-z.'-]+$/.test(w));
+    };
+
+    return {
+      personaName:
+        rawTargetUserAnalysis.personaName && !looksLikeFakePersonName(rawTargetUserAnalysis.personaName)
+          ? rawTargetUserAnalysis.personaName
+          : fallback.personaName,
+      roleTitle:
+        rawTargetUserAnalysis.roleTitle && !looksLikeFakePersonName(rawTargetUserAnalysis.roleTitle)
+          ? rawTargetUserAnalysis.roleTitle
+          : fallback.roleTitle,
+      organizationType:
+        rawTargetUserAnalysis.organizationType && !/private enterprise/i.test(rawTargetUserAnalysis.organizationType)
+          ? rawTargetUserAnalysis.organizationType
+          : fallback.organizationType,
+      acutePainPoints:
+        rawTargetUserAnalysis.acutePainPoints && rawTargetUserAnalysis.acutePainPoints.length > 0
+          ? rawTargetUserAnalysis.acutePainPoints
+          : fallback.acutePainPoints,
+      buyingTriggerMoments:
+        rawTargetUserAnalysis.buyingTriggerMoments && rawTargetUserAnalysis.buyingTriggerMoments.length > 0
+          ? rawTargetUserAnalysis.buyingTriggerMoments
+          : fallback.buyingTriggerMoments,
+      willingnessToPayRange: rawTargetUserAnalysis.willingnessToPayRange || fallback.willingnessToPayRange,
+      decisionMakers:
+        rawTargetUserAnalysis.decisionMakers && rawTargetUserAnalysis.decisionMakers.length > 0
+          ? rawTargetUserAnalysis.decisionMakers
+          : fallback.decisionMakers,
+      acquisitionChannels:
+        rawTargetUserAnalysis.acquisitionChannels && rawTargetUserAnalysis.acquisitionChannels.length > 0
+          ? rawTargetUserAnalysis.acquisitionChannels
+          : fallback.acquisitionChannels,
+      adoptionFriction: rawTargetUserAnalysis.adoptionFriction || fallback.adoptionFriction,
+      retentionDrivers:
+        rawTargetUserAnalysis.retentionDrivers && rawTargetUserAnalysis.retentionDrivers.length > 0
+          ? rawTargetUserAnalysis.retentionDrivers
+          : fallback.retentionDrivers,
+    };
+  }, [rawTargetUserAnalysis, idea, profile, activeAreaDisplayName, activeSector]);
 
   // Ground matrix competitors strictly in Belagavi rivals for the current sector
   const matrixCompetitors = React.useMemo(() => {
@@ -201,7 +336,13 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
       );
     });
 
-    if (hasGenericMatrixComps || activeSector !== detectedSector || competitorComparisonMatrix.competitors.length === 0) {
+    if (
+      hasGenericMatrixComps ||
+      activeSector === "education" ||
+      activeSector !== detectedSector ||
+      (activeArea && activeArea !== "all") ||
+      competitorComparisonMatrix.competitors.length === 0
+    ) {
       return displayedCompetitors.slice(0, 3).map((dc) => ({
         name: dc.brand || dc.name,
         scores: competitorComparisonMatrix.features.reduce((acc, feat, idx) => {
@@ -217,39 +358,39 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Top Header & Action Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold mb-2">
             <Radio className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
-            Step 3 of 6: Check Local Competitors &amp; Market Potential
+            Step 3 of 6: Local Competitors &amp; Market
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Competitors &amp; Market Potential for <span className="text-[#243d78]">{idea.name}</span>
+            Competitors &amp; Market for <span className="text-[#243d78]">{idea.name}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 max-w-2xl mt-1">
-            Check existing businesses in Belagavi, how you can stand out, and how many customers you can realistically get.
+            See existing Belagavi businesses in your area, how you can stand out, and how many customers you can get.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2.5 flex-wrap md:flex-nowrap flex-shrink-0">
           <button
             type="button"
             onClick={() => setShowJargonGuide(!showJargonGuide)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap ${
               showJargonGuide
                 ? "bg-blue-50 text-[#243d78] border-blue-200"
                 : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
             }`}
-            title="Toggle plain English explanations for startup terms"
+            title="See simple explanations of business terms"
           >
             <HelpCircle className="w-3.5 h-3.5 text-[#243d78]" />
-            <span>{showJargonGuide ? "Hide Simple Guide" : "Plain English Guide"}</span>
+            <span>{showJargonGuide ? "Hide Guide" : "Simple Guide"}</span>
           </button>
 
           <button
             type="button"
             onClick={onBack}
-            className="px-3.5 py-2 rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition text-xs font-medium flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition text-xs font-medium flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -259,16 +400,16 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             type="button"
             onClick={onNext}
             disabled={isEvaluatingCloud}
-            className="px-5 py-2.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white text-xs sm:text-sm font-semibold shadow-sm border border-[#12224d] transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[#243d78] hover:bg-[#1a2d5a] text-white text-xs sm:text-sm font-semibold shadow-sm border border-[#12224d] transition flex items-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             {isEvaluatingCloud ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Checking Feasibility...</span>
+                <span>Checking...</span>
               </>
             ) : (
               <>
-                <span>Next: Practical Feasibility</span>
+                <span>Next: Score &amp; Costs</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -429,15 +570,15 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
                 <span className="flex items-center gap-1.5 text-slate-800">
-                  <ShieldCheck className="w-4 h-4 text-indigo-600" /> Your Key Advantage
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" /> Why People Choose You
                 </span>
-                <span className="text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-mono font-medium">Advantage</span>
+                <span className="text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-medium">Your Edge</span>
               </div>
               <div className="text-sm font-bold text-slate-900 line-clamp-2">
-                {idea.innovationMoat || validation.competitors[0]?.ourDifferentiation || "Modern Quality & Service"}
+                {idea.innovationMoat || validation.competitors[0]?.ourDifferentiation || "Better Quality & Service"}
               </div>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Why customers will pick you over {validation.competitors[0]?.name || "older businesses"}.
+                What makes customers pick you instead of {validation.competitors[0]?.name || "older businesses"}.
               </p>
             </div>
 
@@ -445,7 +586,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
                 <span className="flex items-center gap-1.5 text-slate-800">
-                  <Users className="w-4 h-4 text-sky-600" /> Target Customers
+                  <Users className="w-4 h-4 text-sky-600" /> Main Customers
                 </span>
                 <span className="text-[10px] bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 rounded font-medium">Customers</span>
               </div>
@@ -453,10 +594,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 {targetUserAnalysis?.personaName || idea.targetPersona.title}
               </div>
               <div className="text-[11px] text-emerald-700 font-semibold">
-                Spending: {targetUserAnalysis?.willingnessToPayRange || idea.targetPersona.willingnessToPay}
+                Typical Spend: {targetUserAnalysis?.willingnessToPayRange || idea.targetPersona.willingnessToPay}
               </div>
               <p className="text-[10px] text-slate-500 truncate">
-                Best Way to Reach: {targetUserAnalysis?.acquisitionChannels[0]?.channel || "Local Word-of-Mouth & Signage"}
+                Best Way to Reach Them: {targetUserAnalysis?.acquisitionChannels[0]?.channel || "Local Word-of-Mouth & Signboards"}
               </p>
             </div>
           </div>
@@ -466,10 +607,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
                   <BarChart3 className="w-5 h-5 text-[#243d78]" />
-                  Visual Market Sizing Funnel: From Global Universe to Your 3-Year Goal
+                  How Big Is This Business Market?
                 </h3>
                 <p className="text-xs text-slate-600">
-                  How big is this industry overall, how much is reachable right now, and what can you realistically achieve?
+                  See the overall market size, how much is in Belagavi &amp; nearby areas, and what you can aim to earn in 3 years.
                 </p>
               </div>
             </div>
@@ -481,19 +622,19 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-[#243d78]" /> Level 1 · Universe
+                      <Globe className="w-3.5 h-3.5 text-[#243d78]" /> Step 1 · Overall Market
                     </span>
                     <span className="text-[10px] font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                      TAM
+                      Total Market
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black text-slate-900">{validation.tam.value}</div>
-                  <div className="text-xs font-semibold text-[#243d78]">Total Addressable Market</div>
+                  <div className="text-xs font-semibold text-[#243d78]">Total Money Spent Each Year</div>
                   <p className="text-xs text-slate-600 leading-relaxed">{validation.tam.description}</p>
                 </div>
                 <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                  <span>The 100% boundary of all global spend for this problem category.</span>
+                  <span>Total spending across everyone buying this kind of product or service.</span>
                 </div>
               </div>
 
@@ -502,19 +643,19 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-blue-600" /> Level 2 · Reachable
+                      <Target className="w-3.5 h-3.5 text-blue-600" /> Step 2 · Local Reach
                     </span>
                     <span className="text-[10px] font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                      SAM
+                      Reachable Area
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black text-[#243d78]">{validation.sam.value}</div>
-                  <div className="text-xs font-semibold text-blue-900">Serviceable Addressable Market</div>
+                  <div className="text-xs font-semibold text-blue-900">Market You Can Serve Nearby</div>
                   <p className="text-xs text-slate-600 leading-relaxed">{validation.sam.description}</p>
                 </div>
                 <div className="pt-3 border-t border-slate-100 text-[11px] text-blue-800 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                  <span>Customers who fit your specific geographic and tech profile.</span>
+                  <span>Customers in Belagavi and nearby cities whom you can actually reach.</span>
                 </div>
               </div>
 
@@ -523,19 +664,19 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Level 3 · Realistic 3-Year Target
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Step 3 · Your 3-Year Goal
                     </span>
                     <span className="text-[10px] font-semibold text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                      SOM Target
+                      3-Year Target
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black text-emerald-700">{validation.som.value}</div>
-                  <div className="text-xs font-semibold text-emerald-800">Serviceable Obtainable Market (36 Months)</div>
+                  <div className="text-xs font-semibold text-emerald-800">Realistic Sales in 3 Years</div>
                   <p className="text-xs text-slate-700 leading-relaxed font-medium">{validation.som.description}</p>
                 </div>
                 <div className="pt-3 border-t border-emerald-100 text-[11px] text-emerald-800 flex items-center gap-1.5 font-medium">
                   <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 stroke-[3]" />
-                  <span>Your concrete business revenue goal if you capture 1-3% market share.</span>
+                  <span>A realistic earnings target if you win even a small 1–3% share of local buyers.</span>
                 </div>
               </div>
             </div>
@@ -548,14 +689,14 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div>
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <Target className="w-4 h-4 text-[#243d78]" />
-                    Target Customer Segments &amp; Sales Velocity
+                    Who Will Buy From You First?
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Who should you sell to first? Start with segments that have Critical urgency and fast sales cycles.
+                    Start by focusing on customer groups who urgently need what you offer and buy quickly.
                   </p>
                 </div>
                 <span className="text-xs text-slate-500 hidden sm:inline">
-                  {targetSegments.length} Segments Profiled
+                  {targetSegments.length} Customer Groups
                 </span>
               </div>
 
@@ -568,7 +709,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Segment {idx + 1}
+                          Group {idx + 1}
                         </span>
                         <h4 className="text-sm font-bold text-slate-900">{seg.segment}</h4>
                       </div>
@@ -582,7 +723,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                               : "bg-blue-50 text-blue-800 border-blue-200"
                           }`}
                         >
-                          {seg.urgency} Urgency
+                          {seg.urgency} Need
                         </span>
                         <span className="text-[10px] font-mono font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           {seg.sizeShare} Share
@@ -592,15 +733,15 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
 
                     <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-100">
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Sales Cycle Duration:</span>
+                        <span className="text-[10px] text-slate-500 block">How Fast They Decide:</span>
                         <span className="font-semibold text-slate-800">{seg.salesCycle}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Founder Strategy:</span>
+                        <span className="text-[10px] text-slate-500 block">Where to Start:</span>
                         <span className="font-medium text-emerald-700">
                           {seg.urgency === "Critical" || seg.salesCycle.includes("week")
-                            ? "🎯 Target First (Beachhead)"
-                            : "Scale After Launch"}
+                            ? "🎯 Focus Here First"
+                            : "Expand Later"}
                         </span>
                       </div>
                     </div>
@@ -614,7 +755,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
           <div className="space-y-4">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              Strategic Market Forces &amp; Regional Location Intelligence
+              Why Demand Is Growing in Belagavi
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -622,7 +763,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
               <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                   <TrendingUp className="w-4 h-4 text-emerald-600" />
-                  <span>Market Dynamics &amp; Tailwinds</span>
+                  <span>Overall Market Overview</span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   {validation.marketSummary}
@@ -634,7 +775,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div className="p-4 rounded-xl bg-white border border-blue-200 shadow-sm space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#243d78]">
                     <MapPin className="w-4 h-4 text-rose-500" />
-                    <span>Regional Ecosystem Intelligence</span>
+                    <span>Local Belagavi Market Notes</span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                     {regionalMarketDynamics}
@@ -644,10 +785,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#243d78]">
                     <Globe className="w-4 h-4 text-blue-600" />
-                    <span>Global Industry Expansion</span>
+                    <span>Growing Local Demand</span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Demand is scaling rapidly across modern cloud native teams and technology enterprises seeking automated efficiency.
+                    More families, students, and businesses in growing cities like Belagavi are looking for clean, reliable, and convenient options.
                   </p>
                 </div>
               )}
@@ -659,9 +800,9 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 <Globe className="w-5 h-5 text-[#243d78] flex-shrink-0 mt-0.5" />
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <strong className="text-[#243d78]">Tavily Live Web Intelligence Synthesis</strong>
+                    <strong className="text-[#243d78]">Latest Online Market Research</strong>
                     <span className="text-[10px] bg-white text-blue-800 px-2 py-0.5 rounded font-semibold border border-blue-200">
-                      Real-Time Web Evidence
+                      Web Search Summary
                     </span>
                   </div>
                   <p className="text-xs text-slate-600">{validation.tavilyResearchSummary}</p>
@@ -675,17 +816,17 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Radio className="w-4 h-4 text-emerald-600" />
-                Live Industry Trends &amp; Research Citations
+                Recent Industry News &amp; Trends
               </h3>
               <div className="flex items-center gap-2">
                 {validation.usedTavily && (
                   <span className="text-[11px] text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1 font-semibold">
                     <Globe className="w-3 h-3 text-blue-600" />
-                    Tavily Verified
+                    Web Verified
                   </span>
                 )}
                 <span className="text-[11px] text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-medium">
-                  Signals Connected
+                  Updated
                 </span>
               </div>
             </div>
@@ -832,8 +973,9 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                 compact
                 activeSector={activeSector}
                 initialArea={activeArea}
+                ideaContext={ideaContext}
                 onSectorChange={(s) => setActiveSector(s)}
-                onAreaChange={(a) => setActiveArea(a)}
+                onAreaChange={(a) => setActiveArea(normalizeBelagaviAreaQuery(a) || "all")}
               />
             </div>
           )}
@@ -850,14 +992,14 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                         <MapPin className="w-4 h-4" />
                       </span>
                       <h3 className="text-base font-extrabold text-slate-900">
-                        Existing Businesses in {activeArea}
+                        Existing Businesses in {activeAreaDisplayName}
                       </h3>
                       <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                         {sameAreaCompetitors.length} in this area
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-1 pl-8">
-                      These businesses are already open and operating in {activeArea}. They serve the same local streets and neighborhood customers.
+                      These businesses are already open and operating in {activeAreaDisplayName}. They serve the same local streets and neighborhood customers.
                     </p>
                   </div>
                   <span className="text-xs font-bold text-emerald-800 bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs whitespace-nowrap self-start sm:self-auto">
@@ -878,7 +1020,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                             <div className="flex items-center gap-1.5 mb-1">
                               <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 font-mono">
                                 <MapPin className="w-2.5 h-2.5 text-emerald-600" />
-                                SAME AREA: {comp.locality || activeArea}
+                                SAME AREA: {comp.locality || activeAreaDisplayName}
                               </span>
                             </div>
                             <h4 className="text-base font-extrabold text-slate-900">{comp.name}</h4>
@@ -1200,10 +1342,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                   <div>
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                       <Zap className="w-4 h-4 text-[#243d78]" />
-                      Service &amp; Quality Comparison with Competitors
+                      How You Compare With Competitors
                     </h3>
                     <p className="text-xs text-slate-600">
-                      Feature-by-feature proof demonstrating why customers will choose your business.
+                      See side-by-side what you offer compared to other businesses in Belagavi.
                     </p>
                   </div>
 
@@ -1258,11 +1400,11 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                       <div className="flex items-center gap-2">
                         <BarChart3 className="w-4 h-4 text-[#243d78]" />
                         <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                          Service Capability &amp; Quality Comparison
+                          Overall Feature &amp; Service Comparison
                         </span>
                       </div>
                       <span className="text-[10px] text-blue-900 font-mono bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                        Capability %
+                        Score %
                       </span>
                     </div>
 
@@ -1290,8 +1432,8 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                           />
                           <Tooltip
                             formatter={(val: any, _name: any, item: any) => [
-                              `${val}% (${item.payload.supportedCount}/${item.payload.total} features supported)`,
-                              "Service Capability Advantage",
+                              `${val}% (${item.payload.supportedCount}/${item.payload.total} features offered)`,
+                              "Service Score",
                             ]}
                             contentStyle={{
                               backgroundColor: "#ffffff",
@@ -1381,37 +1523,42 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
       {/* ========================================================================= */}
       {/* TAB 3: TARGET USER ANALYSIS & BUYING JOURNEY */}
       {/* ========================================================================= */}
-      {activeTab === "users" && targetUserAnalysis && (
+      {activeTab === "users" && (
         <div className="space-y-8 animate-in fade-in duration-200">
-          {/* Persona Header Dossier Card */}
+          {/* Customer Groups & Typical Spend (No fictional persona names) */}
           <div className="rounded-2xl p-6 bg-white border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#243d78] text-white flex items-center justify-center flex-shrink-0 shadow-sm font-bold text-xl">
-                {targetUserAnalysis.personaName.charAt(0) || "P"}
+            <div className="space-y-2.5 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] uppercase tracking-wider font-bold text-[#243d78] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1.5">
+                  <Users className="w-3 h-3" /> Who Your Customers Are
+                </span>
+                <span className="text-xs text-slate-500">in {activeAreaDisplayName}</span>
               </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#243d78] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                    Primary Buyer Persona
-                  </span>
-                  <span className="text-xs text-slate-400">·</span>
-                  <span className="text-xs text-slate-600">{targetUserAnalysis.organizationType}</span>
+              <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                {targetUserAnalysis.personaName}
+              </h3>
+              {targetSegments && targetSegments.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {targetSegments.map((seg, i) => (
+                    <span
+                      key={i}
+                      className="text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg"
+                    >
+                      {seg.segment} ({seg.sizeShare})
+                    </span>
+                  ))}
                 </div>
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900">{targetUserAnalysis.personaName}</h3>
-                <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                  {targetUserAnalysis.roleTitle}
-                </p>
-              </div>
+              )}
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center flex-shrink-0">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center flex-shrink-0 w-full md:w-auto">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">
-                Target Willingness to Pay
+                Typical Customer Spend
               </span>
-              <span className="text-xl font-black text-emerald-700 mt-0.5 block">
+              <span className="text-lg sm:text-xl font-black text-emerald-700 mt-0.5 block">
                 {targetUserAnalysis.willingnessToPayRange}
               </span>
-              <span className="text-[10px] text-emerald-800 font-medium">Budget Confirmed</span>
+              <span className="text-[10px] text-emerald-800 font-medium">Average Price Range</span>
             </div>
           </div>
 
@@ -1421,7 +1568,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-rose-700 flex items-center gap-2">
-                  <X className="w-4 h-4 text-rose-600" /> Acute Daily Frustrations &amp; Pain Points
+                  <X className="w-4 h-4 text-rose-600" /> Everyday Problems They Face
                 </h4>
                 <span className="text-[10px] bg-rose-50 text-rose-800 border border-rose-200 px-2 py-0.5 rounded font-medium">
                   Why They Need You
@@ -1446,10 +1593,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-emerald-600" /> Purchase Catalysts (When They Buy)
+                  <Clock className="w-4 h-4 text-emerald-600" /> When &amp; Why They Buy
                 </h4>
                 <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-medium">
-                  High Conversion Moments
+                  Best Moments to Sell
                 </span>
               </div>
               <ul className="space-y-2.5 text-xs text-slate-700">
@@ -1473,10 +1620,10 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-slate-800 leading-relaxed flex items-start gap-3 shadow-sm">
               <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <strong className="text-amber-900 block">Anticipated Adoption Friction &amp; Objections:</strong>
+                <strong className="text-amber-900 block">What Might Make New Customers Hesitate:</strong>
                 <p className="text-slate-700">{targetUserAnalysis.adoptionFriction}</p>
                 <div className="text-[11px] text-[#243d78] pt-1 font-medium">
-                  💡 <em>Recommendation: Provide zero-friction 1-click cloud sandbox setups and automated onboarding tours to dissolve this hesitation.</em>
+                  💡 <em>Tip: Offer a simple free sample, trial visit, or easy demo so first-time customers feel comfortable trying you out.</em>
                 </div>
               </div>
             </div>
@@ -1488,14 +1635,14 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                   <Compass className="w-4 h-4 text-[#243d78]" />
-                  Customer Acquisition Channels &amp; Target CAC
+                  Best Ways to Reach Customers &amp; Marketing Cost
                 </h4>
                 <p className="text-xs text-slate-600">
-                  How you reach this buyer, expected cost per acquisition (CAC), and channel effectiveness.
+                  Where to find your customers and roughly how much you spend to bring in each new buyer.
                 </p>
               </div>
               <span className="text-[11px] text-slate-500">
-                Healthy benchmark: LTV should exceed 3x CAC
+                Good rule: A customer should earn you 3× what you spend to get them
               </span>
             </div>
 
@@ -1508,7 +1655,7 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                        Channel #{idx + 1}
+                        Way #{idx + 1}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -1519,14 +1666,14 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
                             : "bg-amber-50 text-amber-800 border-amber-200"
                         }`}
                       >
-                        {channel.effectiveness} ROI
+                        {channel.effectiveness} Return
                       </span>
                     </div>
                     <p className="text-xs font-bold text-slate-900 leading-snug">{channel.channel}</p>
                   </div>
 
                   <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 text-[11px]">Est. CAC:</span>
+                    <span className="text-slate-500 text-[11px]">Est. Ad Cost / Buyer:</span>
                     <span className="text-emerald-700 font-bold font-mono">{channel.estimatedCac}</span>
                   </div>
                 </div>
@@ -1540,12 +1687,12 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#243d78] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5" /> Buying Decision Makers &amp; Stakeholders
+                  <Users className="w-3.5 h-3.5" /> Who Decides to Buy
                 </span>
-                <span className="text-[10px] text-slate-500">Sign-off Team</span>
+                <span className="text-[10px] text-slate-500">Decision Makers</span>
               </div>
               <p className="text-slate-500 text-[11px]">
-                People who influence or have veto power over adopting this product:
+                The people who choose whether to buy from you:
               </p>
               <ul className="space-y-1.5 text-slate-700">
                 {targetUserAnalysis.decisionMakers.map((dm, i) => (
@@ -1561,12 +1708,12 @@ export const StepMarketValidation: React.FC<StepMarketValidationProps> = ({
             <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-emerald-600" /> Long-Term Retention &amp; Negative Churn
+                  <Award className="w-3.5 h-3.5 text-emerald-600" /> Why Customers Keep Coming Back
                 </span>
-                <span className="text-[10px] text-emerald-700 font-medium">Sticky Product</span>
+                <span className="text-[10px] text-emerald-700 font-medium">Repeat Business</span>
               </div>
               <p className="text-slate-500 text-[11px]">
-                Why users keep renewing and never switch to competitors:
+                What keeps your regular customers happy and loyal to your business:
               </p>
               <ul className="space-y-1.5 text-slate-700">
                 {targetUserAnalysis.retentionDrivers.map((rd, i) => (

@@ -49,6 +49,22 @@ function setCache<T>(map: Map<string, { data: T; exp: number }>, key: string, da
   map.set(key, { data, exp: Date.now() + CACHE_TTL_MS });
 }
 
+function cleanIdeaTitleToConceptOnly(rawName: string): string {
+  if (!rawName) return "Local Business Idea";
+  let cleaned = rawName.trim();
+  // Strip regional, surname, or fictional brand prefixes if Gemini adds one despite prompt instructions
+  const brandPrefixes = /^(?:The\s+)?(?:Belgaum|Belagavi|Malnad|Malaprabha|Kamat(?:s|'s)?|Sahyadri|Karnataka|Deccan|Gokak|Hubli|Kittur|VitaLife|MakerSprint|MilletBites|ColdHarvest|SpiceRoute|BistroBox|KalaKriti|Acuity|NextGen|LittleExplorers|SkillCraft|ReviveZone|LittleSteps|AyurVeda\s+Modern|MindCare|ActiveElder|EcoCast|BuildCraft|InfraRent|SolarRoof|ModuLiving)\s+/i;
+  while (brandPrefixes.test(cleaned)) {
+    cleaned = cleaned.replace(brandPrefixes, "").trim();
+  }
+  // Remove leading single CamelCase invented word (e.g. "FreshKart Salad Bar" -> "Salad Bar") when 2+ words follow
+  const words = cleaned.split(/\s+/);
+  if (words.length >= 3 && /^[A-Z][a-z]+[A-Z][a-zA-Z]*$/.test(words[0])) {
+    cleaned = words.slice(1).join(" ");
+  }
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
 // Fallback high-fidelity smart generator covering multiple domains
 export async function generateStartupIdeas(
   profile: FounderProfile,
@@ -69,10 +85,15 @@ export async function generateStartupIdeas(
           profile.domains?.[0] || "",
           profile.businessType || ""
         );
-        const alignedIdeas = ideas.filter((i) => {
-          const ideaSector = resolveSectorKey(i.domain, i.businessType, i.tags);
-          return ideaSector === targetSector;
-        });
+        const alignedIdeas = ideas
+          .filter((i) => {
+            const ideaSector = resolveSectorKey(i.domain, i.businessType, i.tags);
+            return ideaSector === targetSector;
+          })
+          .map((i) => ({
+            ...i,
+            name: cleanIdeaTitleToConceptOnly(i.name),
+          }));
 
         // Always guarantee at least 3 ideas strictly in targetSector
         let finalIdeas = [...alignedIdeas];
@@ -107,6 +128,42 @@ export async function generateStartupIdeas(
   const result = generateIntelligentIdeas(profile, options?.offset || 0, options?.existingIdeas || []);
   setCache(memoryCache.ideas, cacheKey, result);
   return result;
+}
+
+function isLikelyFictionalPersonName(value?: string): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  const groupKeywords = /customer|buyer|family|families|student|patient|athlete|fitness|enthusiast|parent|resident|owner|shop|clinic|hospital|contractor|builder|professional|worker|college|youth|senior|adult|household|member|user|people|client|local|belagavi|enterprise|sme|business/i;
+  if (groupKeywords.test(trimmed)) return false;
+  const words = trimmed.split(/\s+/);
+  return words.length >= 2 && words.length <= 3 && words.every((w) => /^[A-Z][a-z.'-]+$/.test(w));
+}
+
+function sanitizeTargetUserAnalysis(
+  raw: TargetUserAnalysis,
+  idea: StartupIdea,
+  profile: FounderProfile
+): TargetUserAnalysis {
+  const safeGroupTitle =
+    idea.targetPersona?.title && !isLikelyFictionalPersonName(idea.targetPersona.title)
+      ? idea.targetPersona.title
+      : profile.targetAudience || "Local Belagavi Customers";
+  const area = profile.targetArea || profile.targetLocation?.city || "Belagavi";
+  const cleanPersonaName =
+    !raw.personaName || isLikelyFictionalPersonName(raw.personaName) ? safeGroupTitle : raw.personaName;
+  const cleanOrgType =
+    !raw.organizationType || /private enterprise/i.test(raw.organizationType)
+      ? `Local Customers in ${area}`
+      : raw.organizationType;
+  const cleanRoleTitle =
+    !raw.roleTitle || isLikelyFictionalPersonName(raw.roleTitle) ? safeGroupTitle : raw.roleTitle;
+
+  return {
+    ...raw,
+    personaName: cleanPersonaName,
+    organizationType: cleanOrgType,
+    roleTitle: cleanRoleTitle,
+  };
 }
 
 export async function validateMarketIdea(
@@ -155,6 +212,26 @@ export async function validateMarketIdea(
 
   if (!validationResult) {
     validationResult = generateIntelligentValidation(idea, safeProfile, options?.tavilyContext);
+  } else {
+    const fallbackValidation = generateIntelligentValidation(idea, safeProfile, options?.tavilyContext);
+    if (!validationResult.targetUserAnalysis) {
+      validationResult.targetUserAnalysis = fallbackValidation.targetUserAnalysis;
+    } else {
+      validationResult.targetUserAnalysis = sanitizeTargetUserAnalysis(
+        validationResult.targetUserAnalysis,
+        idea,
+        safeProfile
+      );
+    }
+    if (!validationResult.competitorComparisonMatrix) {
+      validationResult.competitorComparisonMatrix = fallbackValidation.competitorComparisonMatrix;
+    }
+    if (!validationResult.regionalMarketDynamics) {
+      validationResult.regionalMarketDynamics = fallbackValidation.regionalMarketDynamics;
+    }
+    if (!validationResult.targetSegments || validationResult.targetSegments.length === 0) {
+      validationResult.targetSegments = fallbackValidation.targetSegments;
+    }
   }
 
   // GROUNDING: Always strictly populate competitors with the actual Belagavi rivals for that domain & selected locality!
@@ -164,7 +241,8 @@ export async function validateMarketIdea(
       idea.businessType || safeProfile.businessType || "",
       idea.tags
     );
-    const bComps = filterBelagaviCompetitors(resolvedSector, resolvedArea).competitors;
+    const ideaContext = `${idea.name} ${idea.tagline || ""} ${idea.problemStatement || ""} ${idea.solution || ""} ${idea.businessType || ""} ${(idea.tags || []).join(" ")}`;
+    const bComps = filterBelagaviCompetitors(resolvedSector, resolvedArea, ideaContext).competitors;
     if (bComps && bComps.length > 0) {
       validationResult.competitors = bComps.map((c) => ({
         name: c.name,
@@ -224,6 +302,35 @@ export async function validateMarketIdea(
   return validationResult;
 }
 
+function convertUsdAmountsToRupees(text: string): string {
+  if (!text) return text;
+  // Convert "$X.XB" / "$X Billion" -> ₹ Crores
+  let out = text.replace(/\$\s*([0-9][0-9,.]*)\s*(?:Billion|B)\b/gi, (_, n) => {
+    const crores = Math.round(parseFloat(n.replace(/,/g, "")) * 8350);
+    return `₹${crores.toLocaleString("en-IN")} Crores`;
+  });
+  // Convert "$X.XM" / "$X Million" -> ₹ Crores or Lakhs
+  out = out.replace(/\$\s*([0-9][0-9,.]*)\s*(?:Million|M)\b/gi, (_, n) => {
+    const crores = Math.round(parseFloat(n.replace(/,/g, "")) * 8.35);
+    if (crores >= 1) return `₹${crores.toLocaleString("en-IN")} Crores`;
+    const lakhs = Math.round(parseFloat(n.replace(/,/g, "")) * 83.5);
+    return `₹${lakhs.toLocaleString("en-IN")} Lakhs`;
+  });
+  // Convert "$Xk" -> ₹ Lakhs or ₹
+  out = out.replace(/\$\s*([0-9][0-9,.]*)\s*k\b/gi, (_, n) => {
+    const inr = Math.round(parseFloat(n.replace(/,/g, "")) * 1000 * 84);
+    return `₹${inr.toLocaleString("en-IN")}`;
+  });
+  // Convert "$1,234" -> ₹ Indian format
+  out = out.replace(/\$\s*([0-9][0-9,.]*)/g, (_, n) => {
+    const inr = Math.round(parseFloat(n.replace(/,/g, "")) * 84);
+    return `₹${inr.toLocaleString("en-IN")}`;
+  });
+  // Remove trailing ($...) parenthetical USD mirrors if Rupee value already precedes it
+  out = out.replace(/\s*\(\₹[0-9,.]+(?:\s*(?:Crores|Lakhs))?\)/g, "");
+  return out;
+}
+
 export async function generateCloudFeasibility(
   idea: StartupIdea,
   validation: MarketValidation,
@@ -240,16 +347,46 @@ export async function generateCloudFeasibility(
     try {
       const report = await callGeminiForFeasibility(idea, validation, profile, apiKey);
       if (report) {
+        const dLower = (idea.domain + " " + (idea.businessType || "") + " " + idea.tags.join(" ")).toLowerCase();
+        const isExplicitTech = (
+          dLower.includes("software & saas") ||
+          dLower.includes("software platform") ||
+          dLower.includes("compliance platform") ||
+          dLower.includes("cloud middleware") ||
+          dLower.includes("ai platform")
+        ) && !dLower.includes("hardware") && !dLower.includes("physical") && !dLower.includes("construct") && !dLower.includes("constuct") && !dLower.includes("manufacturing");
+        const isNonTech = !isExplicitTech;
+
+        if (isNonTech) {
+          report.cloudArchitecture = buildPracticalSectorSetup(idea, profile);
+        } else if (report.cloudArchitecture) {
+          report.cloudArchitecture.thirdPartyAPIs = (report.cloudArchitecture.thirdPartyAPIs || []).map((api) => ({
+            ...api,
+            costTier: convertUsdAmountsToRupees(api.costTier),
+          }));
+          report.cloudArchitecture.estimatedMonthlyCloudCost = {
+            mvp: convertUsdAmountsToRupees(report.cloudArchitecture.estimatedMonthlyCloudCost?.mvp || "₹2,000 - ₹5,000 / month"),
+            growth: convertUsdAmountsToRupees(report.cloudArchitecture.estimatedMonthlyCloudCost?.growth || "₹10,000 - ₹25,000 / month"),
+            scale: convertUsdAmountsToRupees(report.cloudArchitecture.estimatedMonthlyCloudCost?.scale || "₹35,000 - ₹85,000 / month"),
+          };
+        }
+
+        // Guarantee every pricing tier and unit economic metric is in Indian Rupees (₹)
+        if (report.revenueModel) {
+          report.revenueModel.pricingTiers = (report.revenueModel.pricingTiers || []).map((t) => ({
+            ...t,
+            price: convertUsdAmountsToRupees(t.price),
+          }));
+          if (report.revenueModel.keyUnitEconomics) {
+            report.revenueModel.keyUnitEconomics = {
+              ...report.revenueModel.keyUnitEconomics,
+              cacEstimate: convertUsdAmountsToRupees(report.revenueModel.keyUnitEconomics.cacEstimate),
+              ltvEstimate: convertUsdAmountsToRupees(report.revenueModel.keyUnitEconomics.ltvEstimate),
+            };
+          }
+        }
+
         if (!report.mvpRecommendation || !report.businessRoadmap) {
-          const dLower = (idea.domain + " " + (idea.businessType || "") + " " + idea.tags.join(" ")).toLowerCase();
-          const isExplicitTech = (
-            dLower.includes("software & saas") ||
-            dLower.includes("software platform") ||
-            dLower.includes("compliance platform") ||
-            dLower.includes("cloud middleware") ||
-            dLower.includes("ai platform")
-          ) && !dLower.includes("hardware") && !dLower.includes("physical") && !dLower.includes("construct") && !dLower.includes("constuct") && !dLower.includes("manufacturing");
-          const isNonTech = !isExplicitTech;
           const { mvpRecommendation, businessRoadmap } = buildMvpAndRoadmap(idea, profile, isNonTech);
           if (!report.mvpRecommendation) report.mvpRecommendation = mvpRecommendation;
           if (!report.businessRoadmap) report.businessRoadmap = businessRoadmap;
@@ -282,28 +419,28 @@ export function formatToRupees(val: string): string {
   if (!val) return val;
   const trimmed = val.trim();
   if (trimmed.includes("₹") || trimmed.toLowerCase().includes("crore") || trimmed.toLowerCase().includes("lakh")) {
-    return trimmed;
+    return trimmed.replace(/\s*\(\$[^)]+\)/g, "").trim();
   }
-  // Convert $XX.X Billion -> ₹XX,XXX Crores ($XX.X Billion)
+  // Convert $XX.X Billion -> ₹XX,XXX Crores
   const billMatch = trimmed.match(/\$?\s*([0-9.]+)\s*Billion/i);
   if (billMatch) {
     const numB = parseFloat(billMatch[1]);
     const crores = Math.round(numB * 8350); // 1 USD Billion ≈ 8,350 Crores INR
-    return `₹${crores.toLocaleString("en-IN")} Crores (${trimmed})`;
+    return `₹${crores.toLocaleString("en-IN")} Crores`;
   }
-  // Convert $XX.X Million -> ₹XX Crores or ₹XXX Lakhs ($XX.X Million)
+  // Convert $XX.X Million -> ₹XX Crores or ₹XXX Lakhs
   const millMatch = trimmed.match(/\$?\s*([0-9.]+)\s*Million/i);
   if (millMatch) {
     const numM = parseFloat(millMatch[1]);
     const crores = Math.round(numM * 8.35); // 1 USD Million ≈ 8.35 Crores INR
     if (crores >= 1) {
-      return `₹${crores.toLocaleString("en-IN")} Crores (${trimmed})`;
+      return `₹${crores.toLocaleString("en-IN")} Crores`;
     } else {
       const lakhs = Math.round(numM * 83.5);
-      return `₹${lakhs.toLocaleString("en-IN")} Lakhs (${trimmed})`;
+      return `₹${lakhs.toLocaleString("en-IN")} Lakhs`;
     }
   }
-  return trimmed;
+  return convertUsdAmountsToRupees(trimmed);
 }
 
 // Ultra-fast model prioritization with realistic timeout for reliable structured generation
@@ -421,8 +558,8 @@ The user has explicitly entered the following startup idea or problem statement:
 "${userProblem}"
 
 1. Concept #1 MUST BE AN EXACT IMPLEMENTATION of this exact idea / problem statement: "${userProblem}".
-   - Name: Create a punchy, realistic brand name fitting this exact idea (or use the founder's preferred name if provided).
-   - Tagline: A sharp 6-10 word value proposition describing this exact solution.
+   - Name: Write ONLY the plain business idea title in simple English (3-7 words). DO NOT invent a brand name, surname, or place prefix (for example, do NOT write "Malnad Roast", "Belgaum Bakery", or "Kamat Salad Bar" — write "Specialty Coffee Micro-Roastery & Cafe", "Millet & Ancient Grain Bakery", or "Hydroponic Farm-to-Table Salad Bar").
+   - Tagline: A sharp 6-10 word description of this exact idea.
    - problemStatement: Directly address the founder's exact problem statement: "${userProblem}".
    - solution: Explain the concrete, operationally grounded business model directly solving this exact problem.
    - targetPersona: Align with the target customer for this solution.
@@ -442,25 +579,26 @@ The user wants DIFFERENT PLANS. DO NOT repeat, rephrase, or duplicate these conc
 You MUST generate 3 brand new, distinct, creative, and viable startup plans exploring completely different business models, market angles, or sub-verticals within "${targetSectorLabel}".
 ` : ""}
 
-CRITICAL INSTRUCTIONS ON STARTUP TYPES:
+CRITICAL INSTRUCTIONS ON STARTUP TYPES & IDEA TITLES:
 1. Ground every concept in viable, real-world physical and commercial operations in Belagavi, Karnataka.
 2. The business model must be authentic to ${targetSectorLabel}.
 3. Generate exactly 3 to 4 diverse, viable, and commercially grounded startup concepts.
+4. IDEA TITLE RULE (VERY IMPORTANT): The "name" field MUST describe ONLY the business idea itself in clear plain English — NEVER invent a shop/brand/company name, founder surname, coined CamelCase name, or city prefix (BAD: "Malnad Roast & Brew", "Belgaum Millet Bakery", "Kamat Salad Bar", "VitaLife Clinic"; GOOD: "Specialty Coffee Roastery & Cafe", "Millet & Ancient Grain Bakery", "Farm-to-Table Hydroponic Salad Bar", "Preventive Health & Diagnostic Clinic").
 
 Return ONLY a valid JSON array matching this exact schema:
 [
   {
     "id": "idea-${Date.now()}-1",
-    "name": "Startup Name",
+    "name": "Plain Descriptive Business Idea Title Only (NO brand name or city/surname prefix)",
     "tagline": "Punchy 6-10 word value proposition",
     "domain": "${profile.domains[0] || "Industry"}",
     "businessType": "${businessType}",
     "problemStatement": "Clear acute customer or market pain point being solved (2-3 sentences)",
     "solution": "The business solution, product/service delivery model, and operational approach (2-3 sentences)",
     "targetPersona": {
-      "title": "Specific Buyer or Customer Persona",
+      "title": "Real Customer Group in Belagavi (NO fictional person names, e.g. Local fitness enthusiasts, athletes & pain-relief patients)",
       "painPoints": ["Acute Pain 1", "Acute Pain 2", "Acute Pain 3"],
-      "willingnessToPay": "Realistic pricing or customer spend in Indian Rupees (e.g. ₹250-₹500 per meal, ₹1,200/unit, ₹2,000/mo membership, or ₹4,500 - ₹35,000/mo)"
+      "willingnessToPay": "Realistic pricing or customer spend in Indian Rupees (e.g. ₹250-₹500 per visit, ₹1,200/unit, ₹2,000/mo membership, or ₹1,500 - ₹6,000/mo)"
     },
     "whyNow": "Market catalyst, consumer shift, supply chain evolution, or regulatory tailwind",
     "innovationMoat": "Core competitive advantage (e.g. proprietary formulation, direct farmer sourcing, local catchment density, customer loyalty, or operational efficiency)",
@@ -497,12 +635,12 @@ ${tavilyContext ? `LIVE WEB MARKET RESEARCH (GROUNDING SIGNALS FROM TAVILY SEARC
 ${tavilyContext}
 IMPORTANT: Ground your TAM/SAM/SOM numerical estimates, competitor landscape, and real-time market trends in these actual live web findings and statistics.` : ""}
 
-IMPORTANT CURRENCY SPECIFICATION (INDIAN RUPEES):
-All Market Sizing metrics (TAM, SAM, SOM) MUST be written in Indian Rupees (INR / ₹) with standard Indian numbering denominations (Crores / Lakhs) followed by the USD equivalent in parentheses, e.g.:
-- TAM: "₹42,000 Crores ($5.1B)" or "₹3,20,000 Crores ($38.5B)"
-- SAM: "₹8,500 Crores ($1.02B)" or "₹60,000 Crores ($7.2B)"
-- SOM: "₹450 Crores ($54M)" or "₹2,600 Crores ($315M)"
-"numBillions" must be a float number representing the numeric magnitude in Billions USD (e.g. 5.1, 38.5, 1.02) for consistent ranking and sorting.
+IMPORTANT CURRENCY SPECIFICATION (INDIAN RUPEES ONLY):
+All Market Sizing metrics (TAM, SAM, SOM) MUST be written STRICTLY in Indian Rupees (INR / ₹) with standard Indian numbering denominations (Crores / Lakhs) — DO NOT include USD ($) amounts:
+- TAM: "₹42,000 Crores" or "₹3,20,000 Crores"
+- SAM: "₹8,500 Crores" or "₹60,000 Crores"
+- SOM: "₹450 Crores" or "₹2,600 Crores"
+"numBillions" must be a float number representing the scaled magnitude (e.g. 5.1, 38.5, 1.02) for consistent sorting.
 
 Provide a comprehensive Market Validation with real-time industry context.
 Return ONLY valid JSON matching this schema:
@@ -577,7 +715,50 @@ Return ONLY valid JSON matching this schema:
       "sizeShare": "35%",
       "urgency": "Critical",
       "salesCycle": "1-2 months"
-  ]
+    }
+  ],
+  "targetUserAnalysis": {
+    "personaName": "Real Customer Group (NEVER invent a person name like Kiran Deshmukh or Rahul Sharma — describe actual customer types like Athletes, Gym Members & Recovery Patients in Belagavi)",
+    "roleTitle": "Who buys and uses this service in everyday life",
+    "organizationType": "Local Belagavi Households, Students & Working Adults",
+    "acutePainPoints": [
+      "Hard to find reliable, consistent quality at a fair local price",
+      "Slow or inconvenient service from older local options",
+      "Lack of clear pricing and easy booking or ordering"
+    ],
+    "buyingTriggerMoments": [
+      "Looking for a trusted nearby option in Belagavi with good reviews",
+      "Special occasions, new academic terms, or urgent everyday need",
+      "Recommendations from friends, family, or neighbors"
+    ],
+    "willingnessToPayRange": "₹500 - ₹5,000 / month or per visit",
+    "decisionMakers": [
+      "Main buyer or household decision maker",
+      "Parents / family members for student or home services"
+    ],
+    "acquisitionChannels": [
+      {
+        "channel": "Google Maps & Local Search in Belagavi",
+        "effectiveness": "High",
+        "estimatedCac": "₹150 - ₹400 / customer"
+      },
+      {
+        "channel": "Instagram Reels & WhatsApp Local Sharing",
+        "effectiveness": "High",
+        "estimatedCac": "₹200 - ₹500 / customer"
+      },
+      {
+        "channel": "Walk-in Signboards, Free Trials & Referrals",
+        "effectiveness": "Medium",
+        "estimatedCac": "₹100 - ₹300 / customer"
+      }
+    ],
+    "adoptionFriction": "Customers may stick to familiar older places at first until they see quality and fair pricing.",
+    "retentionDrivers": [
+      "Friendly personal service and consistent quality every visit",
+      "Simple loyalty discounts and WhatsApp updates"
+    ]
+  }
 }`;
 
   const text = await callGeminiApi(prompt, apiKey, "application/json", 0.7);
@@ -586,6 +767,129 @@ Return ONLY valid JSON matching this schema:
   if (validation?.sam?.value) validation.sam.value = formatToRupees(validation.sam.value);
   if (validation?.som?.value) validation.som.value = formatToRupees(validation.som.value);
   return validation;
+}
+
+// Practical, non-technical setup & everyday tools builder for physical/service businesses in Belagavi
+function buildPracticalSectorSetup(
+  idea: StartupIdea,
+  profile: FounderProfile
+): FeasibilityReport["cloudArchitecture"] {
+  const sector = resolveSectorKey(
+    `${idea.domain || ""} ${idea.businessType || ""} ${idea.name || ""} ${idea.problemStatement || ""}`,
+    idea.businessType || profile?.businessType,
+    idea.tags
+  );
+
+  if (sector === "healthcare") {
+    return {
+      recommendedProvider: "Clinic Setup & Booking Tools",
+      compute: "Physical Treatment Room, Cryo/Thermal Equipment & Trained Care Staff",
+      database: "Simple Digital Patient Appointment & Consent Log",
+      aiInference: "Safety Checklists & Session Follow-up Reminders",
+      storageAndCDN: "Clean Reception Desk, Changing Room & Sanitization Zone",
+      thirdPartyAPIs: [
+        { name: "Simple Clinic Booking App (e.g. Practo / Calendly)", purpose: "Online slot booking, patient queue & visit history", costTier: "₹1,000 - ₹2,500 / mo" },
+        { name: "PhonePe / Razorpay UPI QR", purpose: "Easy counter payments, cards & monthly recovery passes", costTier: "Free QR / ~2% online" },
+        { name: "WhatsApp Business App", purpose: "Booking confirmations, care instructions & reminder messages", costTier: "Free / Pay-as-you-go" },
+        { name: "Tally / Zoho Billing + Clinic Permit", purpose: "Simple GST bills, expense tracking & local clinic registration", costTier: "₹500 - ₹1,500 / mo" },
+      ],
+      diagramComponents: [
+        { category: "1. Main Equipment", name: "Cryo, Thermal & Therapy Units", details: "Certified treatment machines, temperature gauges, safety gear, and backup power.", cloudIcon: "aws" },
+        { category: "2. Clinic Space", name: "Clean Rooms & Reception Desk", details: "Private treatment cabins, hygienic sanitization setup, and comfortable waiting area.", cloudIcon: "db" },
+        { category: "3. Care Staff", name: "Trained Therapist / Specialist", details: "Certified staff to check client comfort, run sessions safely, and guide recovery.", cloudIcon: "ai" },
+        { category: "4. Booking & Records", name: "Simple Appointment & Consent Log", details: "Easy digital or tablet booking with health check forms and session history.", cloudIcon: "api" },
+        { category: "5. Billing & Follow-Up", name: "UPI QR + WhatsApp Reminders", details: "Fast counter payment, package renewals, and post-session care messages.", cloudIcon: "api" },
+      ],
+      estimatedMonthlyCloudCost: {
+        mvp: "₹1,500 - ₹4,000 / month",
+        growth: "₹4,000 - ₹9,000 / month",
+        scale: "₹10,000 - ₹22,000 / month",
+      },
+    };
+  }
+
+  if (sector === "education") {
+    return {
+      recommendedProvider: "Studio / Classroom & Fee Tools",
+      compute: "Classroom / Studio Workstations, Practice Kits & Mentors",
+      database: "Student Attendance, Batch & Fee Record Book",
+      aiInference: "Student Progress Feedback & Portfolio Reviews",
+      storageAndCDN: "Project Display Area, Study Notes & Parent Demo Space",
+      thirdPartyAPIs: [
+        { name: "Teachmint / Google Classroom", purpose: "Share class notes, assignments & attendance easily", costTier: "Free - ₹1,500 / mo" },
+        { name: "PhonePe / Razorpay UPI Fees", purpose: "Monthly course fee collection & automatic receipts", costTier: "Free QR / ~2% online" },
+        { name: "WhatsApp Business App", purpose: "Batch timings, demo invites & parent updates", costTier: "Free / Pay-as-you-go" },
+        { name: "Google Maps & Instagram Reels", purpose: "Show student work and attract nearby learners in Belagavi", costTier: "Free - ₹3,000 / mo" },
+      ],
+      diagramComponents: [
+        { category: "1. Learning Space", name: "Studio / Classroom & Desks", details: "Comfortable seating, lighting, whiteboard/projector, and practice tables.", cloudIcon: "aws" },
+        { category: "2. Course Tools", name: "Practice Kits / Design Systems", details: "Software tools, art/robotics kits, or study material needed for hands-on learning.", cloudIcon: "db" },
+        { category: "3. Teaching Team", name: "Experienced Mentor & Trainers", details: "Skilled teachers guiding small batches with personal feedback on projects.", cloudIcon: "ai" },
+        { category: "4. Batch & Fee App", name: "Attendance & Fee Tracker", details: "Simple app or sheet to track batch schedules, attendance, and monthly fees.", cloudIcon: "api" },
+        { category: "5. Admissions", name: "WhatsApp & Free Demo Classes", details: "Invite nearby students for trial classes and send updates to parents.", cloudIcon: "api" },
+      ],
+      estimatedMonthlyCloudCost: {
+        mvp: "₹1,000 - ₹3,500 / month",
+        growth: "₹3,500 - ₹8,000 / month",
+        scale: "₹8,000 - ₹18,000 / month",
+      },
+    };
+  }
+
+  if (sector === "construction") {
+    return {
+      recommendedProvider: "Site Tools, Yard & Billing Setup",
+      compute: "Site Machinery, Safety Gear & Skilled Crew",
+      database: "Material Stock, Worker Attendance & Client Quotes",
+      aiInference: "Project Cost Estimation & Daily Progress Checks",
+      storageAndCDN: "Material Storage Yard & Transport Coordination",
+      thirdPartyAPIs: [
+        { name: "Powerplay / Simple Site App", purpose: "Track daily site work, labour attendance & material usage", costTier: "Free - ₹2,000 / mo" },
+        { name: "Tally / Zoho GST Invoicing", purpose: "Create client estimates, GST bills & supplier ledgers", costTier: "₹999 / month" },
+        { name: "WhatsApp Business App", purpose: "Send daily site progress photos & bills to property owners", costTier: "Free" },
+        { name: "Bank NEFT / Razorpay Link", purpose: "Milestone stage payments from clients & vendor payouts", costTier: "Free / Low fee" },
+      ],
+      diagramComponents: [
+        { category: "1. Equipment & Yard", name: "Tools, Machinery & Material Stock", details: "Core tools, quality-checked cement/blocks/fittings, and safe storage.", cloudIcon: "aws" },
+        { category: "2. Site Team", name: "Site Engineer & Skilled Crew", details: "Experienced supervisor and trained masons/technicians for on-time work.", cloudIcon: "ai" },
+        { category: "3. Safety & Quality", name: "Safety Gear & Quality Checklist", details: "Helmets, boots, measurement checks, and material strength verification.", cloudIcon: "db" },
+        { category: "4. Quotes & Stock", name: "Estimate & Material Tracker", details: "Track exact material bought, daily labour attendance, and client milestones.", cloudIcon: "api" },
+        { category: "5. Billing & Updates", name: "GST Billing & Photo Updates", details: "Transparent stage-wise GST bills and WhatsApp site updates for clients.", cloudIcon: "api" },
+      ],
+      estimatedMonthlyCloudCost: {
+        mvp: "₹1,500 - ₹4,000 / month",
+        growth: "₹4,000 - ₹10,000 / month",
+        scale: "₹10,000 - ₹25,000 / month",
+      },
+    };
+  }
+
+  // Default: Food & Beverages
+  return {
+    recommendedProvider: "Kitchen, Counter POS & Delivery Tools",
+    compute: "Commercial Kitchen Setup, Fresh Ingredients & Staff",
+    database: "Counter Billing POS & Daily Stock Ledger",
+    aiInference: "Daily Fresh Prep Planning & Popular Item Tracking",
+    storageAndCDN: "Hygienic Packaging, Cold Storage & Clean Seating",
+    thirdPartyAPIs: [
+      { name: "Petpooja / DotPe Counter POS", purpose: "Fast counter billing, kitchen KOT slips & daily sales report", costTier: "₹800 - ₹1,800 / mo" },
+      { name: "PhonePe / Razorpay UPI QR", purpose: "Instant QR, card & digital payments at counter", costTier: "Free QR / ~2% online" },
+      { name: "WhatsApp Business + Swiggy/Zomato", purpose: "Direct parcel orders, menu sharing & local home delivery", costTier: "Commission / Free direct" },
+      { name: "FSSAI + Tally / Zoho GST", purpose: "Food safety compliance & simple daily expense accounts", costTier: "₹500 - ₹1,200 / mo" },
+    ],
+    diagramComponents: [
+      { category: "1. Kitchen Setup", name: "Cooking Gear & Cold Storage", details: "Stoves, ovens/coffee gear, fridge/freezer, and clean prep tables.", cloudIcon: "aws" },
+      { category: "2. Shop & Seating", name: "Clean Counter & Dining Area", details: "Welcoming signboard, order counter, comfortable seating, and parcel desk.", cloudIcon: "db" },
+      { category: "3. Team & Hygiene", name: "Cook, Helper & FSSAI Hygiene", details: "Trained kitchen staff following clean food handling and fresh prep rules.", cloudIcon: "ai" },
+      { category: "4. Billing & Stock", name: "Simple Counter POS & UPI QR", details: "Quick bill printing, QR payment, and daily raw-material stock check.", cloudIcon: "api" },
+      { category: "5. Delivery & Repeat", name: "WhatsApp & Local Delivery Apps", details: "Easy takeaway, tiffin/repeat orders, and local delivery partner tie-ups.", cloudIcon: "api" },
+    ],
+    estimatedMonthlyCloudCost: {
+      mvp: "₹1,200 - ₹3,500 / month",
+      growth: "₹3,500 - ₹8,500 / month",
+      scale: "₹8,500 - ₹18,000 / month",
+    },
+  };
 }
 
 async function callGeminiForFeasibility(
@@ -602,7 +906,8 @@ Solution: ${idea.solution}
 Budget: ${profile.budget}
 Timeframe: ${profile.timeframe}
 
-Generate an in-depth Feasibility, Cloud Architecture, and Revenue Model report.
+Generate an in-depth Feasibility, Setup, and Revenue Model report for Belagavi, India.
+IMPORTANT: ALL prices, monthly expenses, revenues, CAC, and LTV MUST be strictly in Indian Rupees (₹ / INR) — NEVER use USD ($).
 Return ONLY valid JSON matching this schema:
 {
   "overallScore": 86,
@@ -892,7 +1197,7 @@ function selectDiverseIdeas(
 const FOOD_IDEAS: StartupIdea[] = [
   {
     id: "food-1",
-    name: "Malaprabha Micro-Roastery & Cafe",
+    name: "Specialty Coffee Micro-Roastery & Cafe",
     tagline: "Single-Origin Western Ghats Coffee Roastery & Zero-Waste Cold Brew Taproom",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / Cafe & Dining",
@@ -910,7 +1215,7 @@ const FOOD_IDEAS: StartupIdea[] = [
   },
   {
     id: "food-2",
-    name: "MilletBites Daily Cloud Kitchens",
+    name: "Millet & Diabetic-Friendly Daily Meal Kitchen",
     tagline: "Ancient Grain & Diabetic-Friendly Daily Meal Subscription Boxes",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / QSR & Delivery",
@@ -928,7 +1233,7 @@ const FOOD_IDEAS: StartupIdea[] = [
   },
   {
     id: "food-3",
-    name: "The Western Ghats Farm-to-Table Bistro",
+    name: "Seasonal Farm-to-Table Garden Bistro",
     tagline: "Seasonal Culinary Bistro Showcasing Native Belagavi Produce & Heritage Recipes",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / Experiential Dining",
@@ -949,7 +1254,7 @@ const FOOD_IDEAS: StartupIdea[] = [
 const ALT_FOOD_IDEAS: StartupIdea[] = [
   {
     id: "food-4",
-    name: "ColdHarvest Gelato & Dairy Lab",
+    name: "Zero-Sugar A2 Milk Gelato & Dessert Shop",
     tagline: "A2 Micro-Dairy Gelato & Prebiotic Frozen Treats with Zero Refined Sugar",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / Cafe & Dining",
@@ -968,7 +1273,7 @@ const ALT_FOOD_IDEAS: StartupIdea[] = [
   },
   {
     id: "food-5",
-    name: "SpiceRoute Gourmet Curry Pastes",
+    name: "Fresh Stone-Ground Regional Spice Pastes",
     tagline: "Clean-Label Stone-Ground Regional Spice Marinades & Meal Starters",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / Retail & FMCG",
@@ -987,7 +1292,7 @@ const ALT_FOOD_IDEAS: StartupIdea[] = [
   },
   {
     id: "food-6",
-    name: "BistroBox Commercial Prep Kitchens",
+    name: "Shared Commercial Prep Kitchen & Cold Storage",
     tagline: "Shared Commissary Infrastructure & Cold Storage for Regional Food Entrepreneurs",
     domain: "Food & Beverages",
     businessType: "Food & Beverage / Shared Operations",
@@ -1009,7 +1314,7 @@ const ALT_FOOD_IDEAS: StartupIdea[] = [
 const EDUCATION_IDEAS: StartupIdea[] = [
   {
     id: "edu-1",
-    name: "MakerSprint K-12 STEM Labs",
+    name: "K-12 Robotics, 3D Printing & STEM Studio",
     tagline: "Hands-On K-12 Robotics, 3D Prototyping & Applied Electronics Studios",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1027,7 +1332,7 @@ const EDUCATION_IDEAS: StartupIdea[] = [
   },
   {
     id: "edu-2",
-    name: "Acuity Olympiad & Foundation Academy",
+    name: "Small-Batch Science, Maths & Olympiad Coaching",
     tagline: "Small-Batch Mentorship for NTSE, Science Olympiads & Early Competitive Foundations",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1045,7 +1350,7 @@ const EDUCATION_IDEAS: StartupIdea[] = [
   },
   {
     id: "edu-3",
-    name: "KalaKriti Design & Animation Studio School",
+    name: "UI/UX Design, 3D Animation & Creative Career Academy",
     tagline: "Applied UI/UX Design, 3D Game Asset & Visual Storytelling Career Academy",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1066,7 +1371,7 @@ const EDUCATION_IDEAS: StartupIdea[] = [
 const ALT_EDUCATION_IDEAS: StartupIdea[] = [
   {
     id: "edu-4",
-    name: "NextGen AI & Data Career Bootcamps",
+    name: "Hands-On AI, Coding & Job-Ready Tech Bootcamp",
     tagline: "Industry-Aligned 16-Week Live Project Bootcamps for Engineering Students",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1085,7 +1390,7 @@ const ALT_EDUCATION_IDEAS: StartupIdea[] = [
   },
   {
     id: "edu-5",
-    name: "LittleExplorers Montessori Early Learning",
+    name: "Nature-Integrated Montessori Preschool & Sensory Studio",
     tagline: "Nature-Integrated Experiential Early Childhood Learning Studios & Sensory Labs",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1104,7 +1409,7 @@ const ALT_EDUCATION_IDEAS: StartupIdea[] = [
   },
   {
     id: "edu-6",
-    name: "SkillCraft Vocational Culinary & Hospitality Institute",
+    name: "Commercial Kitchen & Barista Vocational Training Center",
     tagline: "Commercial Kitchen Training Academy Placing Job-Ready Culinary Technicians",
     domain: "Education",
     businessType: "Education & Coaching Institutes",
@@ -1126,7 +1431,7 @@ const ALT_EDUCATION_IDEAS: StartupIdea[] = [
 const HEALTHCARE_IDEAS: StartupIdea[] = [
   {
     id: "health-1",
-    name: "ReviveZone Contrast Recovery Studios",
+    name: "Cryo, Cold Plunge & Infrared Sauna Recovery Center",
     tagline: "Neighborhood Contrast Therapy Lounges: Full-Spectrum Infrared Saunas & Cold Plunges",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1144,7 +1449,7 @@ const HEALTHCARE_IDEAS: StartupIdea[] = [
   },
   {
     id: "health-2",
-    name: "VitaLife Longevity Clinics",
+    name: "Preventive Health Screening & Diagnostic Wellness Clinic",
     tagline: "Preventive Health Screening, Biomarker Optimization & Diagnostic Centers",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1162,7 +1467,7 @@ const HEALTHCARE_IDEAS: StartupIdea[] = [
   },
   {
     id: "health-3",
-    name: "LittleSteps Pediatric Sensory Gym",
+    name: "Pediatric Occupational Therapy & Sensory Play Center",
     tagline: "Pediatric Sensory Development & Occupational Therapy Play Centers",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1183,7 +1488,7 @@ const HEALTHCARE_IDEAS: StartupIdea[] = [
 const ALT_HEALTHCARE_IDEAS: StartupIdea[] = [
   {
     id: "health-4",
-    name: "AyurVeda Modern Integrative Rehab",
+    name: "Ayurvedic & Physiotherapy Chronic Pain Rehab Clinic",
     tagline: "Evidence-Backed Panchakarma & Physical Therapy Hybrid Clinic for Chronic Pain",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1202,7 +1507,7 @@ const ALT_HEALTHCARE_IDEAS: StartupIdea[] = [
   },
   {
     id: "health-5",
-    name: "MindCare Adolescent Counseling Hub",
+    name: "Confidential Youth & Student Mental Wellness Clinic",
     tagline: "Confidential Youth Mental Wellness Studios Offering Emotional Resilience Coaching",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1221,7 +1526,7 @@ const ALT_HEALTHCARE_IDEAS: StartupIdea[] = [
   },
   {
     id: "health-6",
-    name: "ActiveElder Mobility & Geriatric Day Center",
+    name: "Senior Day Care, Physiotherapy & Mobility Club",
     tagline: "Senior Day Wellness Center Focusing on Balance Training, Physical Mobility & Social Health",
     domain: "Healthcare & Wellness",
     businessType: "Healthcare Clinics & Wellness Centers",
@@ -1243,7 +1548,7 @@ const ALT_HEALTHCARE_IDEAS: StartupIdea[] = [
 const CONSTRUCTION_IDEAS: StartupIdea[] = [
   {
     id: "build-1",
-    name: "EcoCast Modular Precast & Pavers",
+    name: "Precast Concrete Walls & Interlocking Pavers Plant",
     tagline: "Factory-Engineered Low-Carbon Precast Concrete Panels & Modular Walls",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1261,7 +1566,7 @@ const CONSTRUCTION_IDEAS: StartupIdea[] = [
   },
   {
     id: "build-2",
-    name: "BuildCraft Turnkey Contracting & Interior Fit-Outs",
+    name: "Turnkey Home Renovation & Interior Contracting",
     tagline: "Milestone-Guaranteed Residential & Commercial Renovation Execution",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1279,7 +1584,7 @@ const CONSTRUCTION_IDEAS: StartupIdea[] = [
   },
   {
     id: "build-3",
-    name: "Belgaum Aggregate & Green Sand Depot",
+    name: "Washed M-Sand & Recycled Aggregates Supply Depot",
     tagline: "Precision Manufactured Sand (M-Sand) & Recycled Aggregate Distribution Hub",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1300,7 +1605,7 @@ const CONSTRUCTION_IDEAS: StartupIdea[] = [
 const ALT_CONSTRUCTION_IDEAS: StartupIdea[] = [
   {
     id: "build-4",
-    name: "InfraRent Heavy Machinery Pool",
+    name: "Excavator, Crane & Heavy Machinery Rental Yard",
     tagline: "Shared Excavator, Crane & Compaction Equipment Rental Depot with Certified Operators",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1319,7 +1624,7 @@ const ALT_CONSTRUCTION_IDEAS: StartupIdea[] = [
   },
   {
     id: "build-5",
-    name: "SolarRoof Commercial EPC & Contracting",
+    name: "Commercial Rooftop Solar Installation & Contracting",
     tagline: "Turnkey Industrial Rooftop Solar Installations & Net-Metering Contracting",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1338,7 +1643,7 @@ const ALT_CONSTRUCTION_IDEAS: StartupIdea[] = [
   },
   {
     id: "build-6",
-    name: "ModuLiving Prefab Steel Cottages",
+    name: "Prefab Modular Steel Farmhouses & Resort Cottages",
     tagline: "Rapid-Deploy Light Gauge Steel Frame (LGSF) Modular Farmhouses & Resort Pods",
     domain: "Construction & Infrastructure",
     businessType: "Construction & Infrastructure / Turnkey Contracting",
@@ -1419,25 +1724,25 @@ function generateIntelligentValidation(
   const loc = profile.targetLocation || BELAGAVI_LOCATION;
   const isNonTech = true;
 
-  let tam = { value: "₹12,10,000 Crores ($145.0B)", numBillions: 145.0, description: "Global and Indian specialty foods, healthy fast-casual dining, and nutritional meal solutions market." };
-  let sam = { value: "₹2,37,000 Crores ($28.4B)", numBillions: 28.4, description: "Urban working professionals, health-conscious consumers, and corporate dining accounts." };
-  let som = { value: "₹1,500 Crores ($180M)", numBillions: 0.18, description: "Target metro hub catchment and corporate dining delivery corridors over Years 1-3." };
+  let tam = { value: "₹12,10,000 Crores", numBillions: 145.0, description: "Global and Indian specialty foods, healthy fast-casual dining, and nutritional meal solutions market." };
+  let sam = { value: "₹2,37,000 Crores", numBillions: 28.4, description: "Urban working professionals, health-conscious consumers, and corporate dining accounts." };
+  let som = { value: "₹1,500 Crores", numBillions: 0.18, description: "Target city hub catchment and corporate dining delivery corridors over Years 1-3." };
   let cagr = "15.6%";
 
   if (targetSector === "construction") {
-    tam = { value: "₹18,50,000 Crores ($220.0B)", numBillions: 220.0, description: "Total addressable residential, commercial, and infrastructure construction and building materials market." };
-    sam = { value: "₹3,40,000 Crores ($40.5B)", numBillions: 40.5, description: "Regional urban contracting, modular building materials, and commercial interior fit-out spend." };
-    som = { value: "₹2,100 Crores ($250M)", numBillions: 0.25, description: "Target metropolitan developer and contractor catchment captured within 36 months." };
+    tam = { value: "₹18,50,000 Crores", numBillions: 220.0, description: "Total addressable residential, commercial, and infrastructure construction and building materials market." };
+    sam = { value: "₹3,40,000 Crores", numBillions: 40.5, description: "Regional urban contracting, modular building materials, and commercial interior fit-out spend." };
+    som = { value: "₹2,100 Crores", numBillions: 0.25, description: "Target city developer and contractor catchment captured within 36 months." };
     cagr = "14.8%";
   } else if (targetSector === "education") {
-    tam = { value: "₹5,80,000 Crores ($69.5B)", numBillions: 69.5, description: "Total addressable market for offline STEM academies, competitive coaching institutes, and vocational skills training." };
-    sam = { value: "₹1,45,000 Crores ($17.4B)", numBillions: 17.4, description: "K-12 students, competitive exam aspirants, and upskilling college cohorts in tier-1 and tier-2 hubs." };
-    som = { value: "₹1,120 Crores ($134M)", numBillions: 0.134, description: "Regional student catchment and institutional partnership accounts over Years 1-3." };
+    tam = { value: "₹5,80,000 Crores", numBillions: 69.5, description: "Total addressable market for offline STEM academies, competitive coaching institutes, and vocational skills training." };
+    sam = { value: "₹1,45,000 Crores", numBillions: 17.4, description: "K-12 students, competitive exam aspirants, and upskilling college cohorts in tier-1 and tier-2 hubs." };
+    som = { value: "₹1,120 Crores", numBillions: 0.134, description: "Regional student catchment and institutional partnership accounts over Years 1-3." };
     cagr = "16.8%";
   } else if (targetSector === "healthcare") {
-    tam = { value: "₹6,18,000 Crores ($74.0B)", numBillions: 74.0, description: "Physical wellness clinics, contrast recovery studios, and preventive diagnostic health centers." };
-    sam = { value: "₹1,30,000 Crores ($15.6B)", numBillions: 15.6, description: "Urban fitness enthusiasts, amateur athletes, and corporate executive wellness memberships." };
-    som = { value: "₹790 Crores ($95M)", numBillions: 0.095, description: "Flagship neighborhood studios and corporate wellness partners within initial launch hubs." };
+    tam = { value: "₹6,18,000 Crores", numBillions: 74.0, description: "Physical wellness clinics, contrast recovery studios, and preventive diagnostic health centers." };
+    sam = { value: "₹1,30,000 Crores", numBillions: 15.6, description: "Urban fitness enthusiasts, amateur athletes, and corporate executive wellness memberships." };
+    som = { value: "₹790 Crores", numBillions: 0.095, description: "Flagship neighborhood studios and corporate wellness partners within initial launch hubs." };
     cagr = "18.5%";
   }
 
@@ -1605,19 +1910,19 @@ function generateIntelligentValidation(
         ]
       : [
           {
-            channel: "Product-Led Inbound (Interactive Tool & Developer Community)",
+            channel: "Product-Led Inbound (Interactive Tool & Community)",
             effectiveness: "High",
-            estimatedCac: "$85 - $150"
+            estimatedCac: "₹350 - ₹800"
           },
           {
-            channel: "Targeted Account-Based LinkedIn & Direct Founder Outreach",
+            channel: "Direct Local Outreach & Partnerships",
             effectiveness: "High",
-            estimatedCac: "$220 - $380"
+            estimatedCac: "₹800 - ₹1,800"
           },
           {
-            channel: "Cloud Marketplace (AWS/GCP/Azure) & Strategic API Integrations",
+            channel: "Digital Marketplace & Strategic Tie-ups",
             effectiveness: "Medium",
-            estimatedCac: "$170 - $290"
+            estimatedCac: "₹600 - ₹1,400"
           }
         ],
     adoptionFriction: isNonTech
@@ -1662,7 +1967,8 @@ function generateIntelligentValidation(
           idea.businessType || profile.businessType,
           idea.tags
         );
-        const bComps = filterBelagaviCompetitors(resolvedSector, areaTerm).competitors;
+        const ideaContext = `${idea.name} ${idea.tagline || ""} ${idea.problemStatement || ""} ${idea.solution || ""} ${idea.businessType || ""} ${(idea.tags || []).join(" ")}`;
+        const bComps = filterBelagaviCompetitors(resolvedSector, areaTerm, ideaContext).competitors;
         if (bComps && bComps.length > 0) {
           return bComps.map((c) => ({
             name: c.name,
@@ -1711,9 +2017,9 @@ function generateIntelligentValidation(
               name: "Legacy incumbent solutions (SAP, Oracle, or legacy point tools)",
               type: "Indirect",
               strengths: "Established distribution contracts, widespread enterprise lock-in.",
-              weaknesses: "Rigid on-prem architecture, lack of native modern AI reasoning, prohibitive implementation fees ($50k+).",
+              weaknesses: "Rigid legacy setup, outdated workflow, high upfront fees (₹25L+).",
               ourDifferentiation: "Zero-configuration self-serve onboarding, 10x faster deployment, modern API-first composability.",
-              fundingOrScale: "Public multi-billion conglomerates"
+              fundingOrScale: "Public large-cap conglomerates"
             },
             {
               name: "First-generation AI wrappers",
@@ -1721,7 +2027,7 @@ function generateIntelligentValidation(
               strengths: "Fast initial market hype, viral launch traction.",
               weaknesses: "Superficial prompt wrappers with no deep domain logic, zero data moats, frequent hallucinations.",
               ourDifferentiation: "Full-stack multi-agent verification, robust cloud telemetry, deterministic safety guardrails.",
-              fundingOrScale: "Seed / Pre-Series A ($2M - $5M raised)"
+              fundingOrScale: "Seed Stage (₹1.5 Cr - ₹4 Cr raised)"
             },
             {
               name: "In-house DIY Engineering Teams",
@@ -1771,7 +2077,7 @@ function generateIntelligentValidation(
           },
           {
             source: "Venture Capital Allocation Reports",
-            headline: `Over $3.8B deployed into verticalized AI and ${idea.domain} platforms in the past 12 months`,
+            headline: `Over ₹30,000 Crores deployed into verticalized AI and ${idea.domain} platforms in the past 12 months`,
             sentiment: "Bullish",
             growthSignal: "Top quartile VC investment category"
           }
@@ -1981,10 +2287,10 @@ export function buildMvpAndRoadmap(
             : [
                 "Onboard 75 active users across 15 organizations",
                 "Deploy automated email digest and export engine",
-                "Reach first $3,000 in Monthly Recurring Revenue (MRR)",
+                "Reach first ₹2,50,000 in Monthly Recurring Revenue (MRR)",
                 "Optimize API inference cost by 35% with caching",
               ],
-          keyMetrics: isNonTech ? "₹3.5L Monthly Revenue · 60% Repeat Rate" : "$3k MRR · 55% WAU/MAU · NPS 60+",
+          keyMetrics: isNonTech ? "₹3.5L Monthly Revenue · 60% Repeat Rate" : "₹2.5L MRR · 55% WAU/MAU · NPS 60+",
           fundingGoal: "₹25L - ₹50L Angel Seed",
           status: "Upcoming",
         },
@@ -2001,9 +2307,9 @@ export function buildMvpAndRoadmap(
             : [
                 "Scale to 200 paying accounts",
                 "Launch self-serve annual subscription billing",
-                "Achieve $15,000+ MRR with < 3% monthly churn",
+                "Achieve ₹12,00,000+ MRR with < 3% monthly churn",
               ],
-          keyMetrics: isNonTech ? "₹10L Monthly Revenue · 65% Margin" : "$15k MRR · 10x LTV:CAC",
+          keyMetrics: isNonTech ? "₹10L Monthly Revenue · 65% Margin" : "₹12L MRR · 10x LTV:CAC",
           fundingGoal: "₹1 Crore - ₹2 Crore Pre-Series A",
           status: "Planned",
         },
@@ -2019,7 +2325,7 @@ export function buildMvpAndRoadmap(
               ]
             : [
                 "Introduce team enterprise tier with SOC2 baseline",
-                "Cross $40,000+ MRR ($480k ARR)",
+                "Cross ₹35,00,000+ MRR (₹4.2 Cr ARR)",
                 "Prepare institutional venture round",
               ],
           keyMetrics: isNonTech ? "₹30L Monthly Run-Rate · 3 Hubs" : "₹32L MRR · 80% Gross Margin",
@@ -2204,7 +2510,7 @@ export function buildMvpAndRoadmap(
                 "Validate 99.9% uptime SLA under simulated heavy load conditions",
                 "Convert 5 enterprise pilot accounts into multi-year commercial contracts",
               ],
-              deliverable: "Production release with enterprise SLA guarantees and first $100k+ in contract value",
+              deliverable: "Production release with enterprise SLA guarantees and first ₹80L+ in contract value",
             },
           ],
         };
@@ -2226,9 +2532,9 @@ export function buildMvpAndRoadmap(
                 "Ship enterprise MVP with SAML SSO, RBAC, and SOC2 readiness",
                 "Deploy to private VPC for 5 enterprise design partners",
                 "Achieve 99.9% availability SLA across 500k API transactions",
-                "Secure 3 enterprise annual pilot contracts ($75k+ ARR)",
+                "Secure 3 enterprise annual pilot contracts (₹60L+ ARR)",
               ],
-          keyMetrics: isNonTech ? "ISO Certified · ₹15L Monthly Revenue · 5 Enterprise Contracts" : "3 Enterprise Contracts · $75k ARR · 99.9% SLA · SOC2 Ready",
+          keyMetrics: isNonTech ? "ISO Certified · ₹15L Monthly Revenue · 5 Enterprise Contracts" : "3 Enterprise Contracts · ₹60L ARR · 99.9% SLA · SOC2 Ready",
           fundingGoal: "₹1.5 Crore - ₹3 Crore Institutional Seed",
           status: "Active",
         },
@@ -2245,9 +2551,9 @@ export function buildMvpAndRoadmap(
             : [
                 "Expand to 20 paying mid-market and enterprise accounts",
                 "Achieve SOC2 Type II certification report",
-                "Cross $30,00,000+ MRR ($360k ARR) with net negative churn",
+                "Cross ₹25,00,000+ MRR (₹3 Cr ARR) with net negative churn",
               ],
-          keyMetrics: isNonTech ? "₹40L Monthly Revenue · 65% Gross Margin" : "$30k MRR · Net Revenue Retention 118%",
+          keyMetrics: isNonTech ? "₹40L Monthly Revenue · 65% Gross Margin" : "₹25L MRR · Net Revenue Retention 118%",
           fundingGoal: "₹3 Crore - ₹6 Crore Pre-Series A",
           status: "Upcoming",
         },
@@ -2264,7 +2570,7 @@ export function buildMvpAndRoadmap(
             : [
                 "Scale to 60 enterprise accounts with dedicated customer success",
                 "Launch integration marketplace with 25 pre-built enterprise connectors",
-                "Cross $80,000+ MRR ($1M ARR)",
+                "Cross ₹65,00,000+ MRR (₹7.8 Cr ARR)",
               ],
           keyMetrics: isNonTech ? "₹1 Cr Monthly Run-Rate · 2 Facilities" : "₹65L MRR · 12x LTV:CAC",
           fundingGoal: "₹25 Crore - ₹50 Crore Series A",
@@ -2509,10 +2815,10 @@ export function buildMvpAndRoadmap(
           : [
               "Onboard 100 active beta companies",
               "Achieve weekly retention rate above 65%",
-              "Reach first $10,000 in Monthly Recurring Revenue (MRR)",
+              "Reach first ₹8,00,000 in Monthly Recurring Revenue (MRR)",
               "Optimize infrastructure unit costs by 30%",
             ],
-        keyMetrics: isNonTech ? "₹15L Monthly Revenue · 62% Gross Margin" : "$10k MRR · 65% WAU/MAU · NPS 68+",
+        keyMetrics: isNonTech ? "₹15L Monthly Revenue · 62% Gross Margin" : "₹8L MRR · 65% WAU/MAU · NPS 68+",
         fundingGoal: "₹75L - ₹1.5 Crore Pre-Series A / Angel Round",
         status: "Upcoming",
       },
@@ -2529,9 +2835,9 @@ export function buildMvpAndRoadmap(
           : [
               "Scale to 350 paying SMB & Mid-Market customers",
               "Launch developer API marketplace & webhooks",
-              "Achieve $35,000+ MRR with negative net revenue churn",
+              "Achieve ₹30,00,000+ MRR with negative net revenue churn",
             ],
-        keyMetrics: isNonTech ? "₹40L Monthly Revenue · 68% Product Margin" : "$35k MRR ($420k ARR) · < 2% Churn · 11x LTV:CAC",
+        keyMetrics: isNonTech ? "₹40L Monthly Revenue · 68% Product Margin" : "₹30L MRR (₹3.6 Cr ARR) · < 2% Churn · 11x LTV:CAC",
         fundingGoal: "₹2.5 Crore - ₹5 Crore Growth Round",
         status: "Planned",
       },
@@ -2548,7 +2854,7 @@ export function buildMvpAndRoadmap(
           : [
               "Introduce Enterprise Tier with SOC2 & dedicated VPC",
               "Expand sales channels into European & Asian-Pacific corridors",
-              "Cross $100,000+ MRR ($1.2M ARR)",
+              "Cross ₹80,00,000+ MRR (₹9.6 Cr ARR)",
             ],
         keyMetrics: isNonTech ? "₹1.2 Cr Monthly Run-Rate · 30+ Network Locations" : "₹80L MRR · 10 Enterprise Contracts · 85% Gross Margin",
         fundingGoal: "₹20 Crore - ₹40 Crore Series A",
@@ -2670,63 +2976,58 @@ function generateIntelligentFeasibility(
     scoringEngine,
     mvpRecommendation,
     businessRoadmap,
-    cloudArchitecture: {
-      recommendedProvider: "AWS",
-      compute: isNonTech ? "Headless E-Commerce Edge Functions + Cloud POS Backend" : "AWS Lambda / AWS Fargate Containerized Microservices",
-      database: "PostgreSQL (Aurora Serverless / Supabase) for Inventory, Orders & User Profiles",
-      aiInference: isNonTech ? "Demand Forecasting & Inventory Optimization Heuristics" : "Google Gemini 1.5 Flash + Claude 3.5 Sonnet fallback via LiteLLM Gateway",
-      storageAndCDN: "Amazon S3 Object Store + CloudFront Edge Distribution for Media & Catalog",
-      thirdPartyAPIs: isNonTech
-        ? [
-            { name: "Razorpay / Stripe Billing API", purpose: "Automated recurring subscriptions, POS payments & UPI checkout", costTier: "2% per transaction" },
-            { name: "Shiprocket / Local Delivery Fleet", purpose: "Doorstep dispatch and automated courier tracking webhooks", costTier: "Pay-as-you-go per order" },
-            { name: "WhatsApp Business API", purpose: "Order confirmation receipts, dispatch alerts & loyalty notifications", costTier: "₹0.35 per conversation" },
-            { name: "Zoho / Tally Cloud GST API", purpose: "Automated tax invoice generation and compliance ledger sync", costTier: "₹999 / month" }
-          ]
-        : [
-            { name: "Stripe Billing API", purpose: "Automated subscription tiers, usage metering, and invoice generation", costTier: "2.9% + 30c / tx" },
-            { name: "Resend / SendGrid", purpose: "Transactional notification emails and daily summary reports", costTier: "Free tier / $20/mo" },
+    cloudArchitecture: isNonTech
+      ? buildPracticalSectorSetup(idea, profile)
+      : {
+          recommendedProvider: "AWS",
+          compute: "AWS Lambda / AWS Fargate Containerized Microservices",
+          database: "PostgreSQL (Aurora Serverless / Supabase) for Inventory, Orders & User Profiles",
+          aiInference: "Google Gemini 1.5 Flash + Claude 3.5 Sonnet fallback via LiteLLM Gateway",
+          storageAndCDN: "Amazon S3 Object Store + CloudFront Edge Distribution for Media & Catalog",
+          thirdPartyAPIs: [
+            { name: "Razorpay / PhonePe API", purpose: "UPI, automated subscription tiers, usage metering, and invoice generation", costTier: "Free QR / ~2% online" },
+            { name: "Resend / SendGrid", purpose: "Transactional notification emails and daily summary reports", costTier: "Free tier / ₹1,650/mo" },
             { name: "Public Market APIs & Webhooks", purpose: "Real-time telemetry ingestion and external data enrichment", costTier: "Pay-as-you-go" },
             { name: "Auth0 / Clerk", purpose: "Enterprise SSO, OAuth2, and multi-tenant role-based access", costTier: "Free up to 10k MAU" }
           ],
-      diagramComponents: [
-        {
-          category: "Frontend & Edge",
-          name: isNonTech ? "Next.js Storefront & POS Portal" : "Next.js on Vercel / CloudFront",
-          details: isNonTech ? "Omnichannel customer store, instant catalog browsing, and store iPad POS interface." : "Global edge CDN delivery, client-side caching, dynamic SSR, and instantaneous UI response.",
-          cloudIcon: "aws"
+          diagramComponents: [
+            {
+              category: "Frontend & Edge",
+              name: "Next.js on Vercel / CloudFront",
+              details: "Global edge CDN delivery, client-side caching, dynamic SSR, and instantaneous UI response.",
+              cloudIcon: "aws"
+            },
+            {
+              category: "API Gateway & Auth",
+              name: "API Gateway + JWT Auth",
+              details: "Rate limiting, SSL termination, DDoS protection with AWS WAF, and identity authorization.",
+              cloudIcon: "api"
+            },
+            {
+              category: "AI & Core Compute",
+              name: "AWS Lambda / ECS Fargate + Queue Workers",
+              details: "Serverless event-driven execution that scales to zero when idle, handling LLM prompts and background jobs.",
+              cloudIcon: "ai"
+            },
+            {
+              category: "Database & Storage",
+              name: "Aurora Serverless PostgreSQL",
+              details: "ACID-compliant inventory balances, customer order history, and subscription schedules.",
+              cloudIcon: "db"
+            },
+            {
+              category: "3rd-Party APIs",
+              name: "Stripe + External Trend APIs + Email Webhooks",
+              details: "Programmatic revenue collection, external data enrichment, and outbound user alerts.",
+              cloudIcon: "api"
+            }
+          ],
+          estimatedMonthlyCloudCost: {
+            mvp: "₹3,500 - ₹8,500 / month",
+            growth: "₹25,000 - ₹55,000 / month",
+            scale: "₹1,20,000 - ₹3,50,000 / month"
+          }
         },
-        {
-          category: "API Gateway & Auth",
-          name: "API Gateway + JWT Auth",
-          details: "Rate limiting, SSL termination, DDoS protection with AWS WAF, and identity authorization.",
-          cloudIcon: "api"
-        },
-        {
-          category: "AI & Core Compute",
-          name: isNonTech ? "Order Dispatch & Reordering Engine" : "AWS Lambda / ECS Fargate + Queue Workers",
-          details: isNonTech ? "Automated order routing to nearest kitchen/hub, courier assignment, and stock level alerts." : "Serverless event-driven execution that scales to zero when idle, handling LLM prompts and background jobs.",
-          cloudIcon: "ai"
-        },
-        {
-          category: "Database & Storage",
-          name: "Aurora Serverless PostgreSQL",
-          details: "ACID-compliant inventory balances, customer order history, and subscription schedules.",
-          cloudIcon: "db"
-        },
-        {
-          category: "3rd-Party APIs",
-          name: isNonTech ? "Payment Gateways + WhatsApp + Shipping" : "Stripe + External Trend APIs + Email Webhooks",
-          details: isNonTech ? "Direct customer checkout, live delivery GPS tracking, and automated loyalty WhatsApp messages." : "Programmatic revenue collection, external data enrichment, and outbound user alerts.",
-          cloudIcon: "api"
-        }
-      ],
-      estimatedMonthlyCloudCost: {
-        mvp: "₹3,500 - ₹8,500 / month",
-        growth: "₹25,000 - ₹55,000 / month",
-        scale: "₹1,20,000 - ₹3,50,000 / month"
-      }
-    },
     revenueModel: isNonTech
       ? {
           primaryModel: "Direct Product Sales, Retail Walk-ins & Monthly Replenishment Subscriptions",

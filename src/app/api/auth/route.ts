@@ -40,6 +40,13 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (cleanUsername.toLowerCase() === "admin" || cleanEmail === "admin@startupgen.ai") {
+        return NextResponse.json(
+          { success: false, error: "Reserved administrator account cannot be registered publicly." },
+          { status: 403 }
+        );
+      }
+
       try {
         const usersCol = await getUsersCollection();
         const existing = await usersCol.findOne({
@@ -56,7 +63,7 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        const assignedRole = cleanUsername.toLowerCase() === "admin" ? "admin" : (role === "investor" ? "investor" : "user");
+        const assignedRole = role === "investor" ? "investor" : "user";
         const newUser: User = {
           id: `usr-${Date.now()}`,
           username: cleanUsername,
@@ -246,17 +253,39 @@ export async function POST(req: NextRequest) {
 
     // 3. ACTION: ADMIN LOGIN
     if (action === "admin-login") {
-      const identifier = (username || email || "admin").trim();
-      const cleanPassword = (password || "admin").trim();
+      const identifier = (username || email || "").trim();
+      const cleanPassword = (password || "").trim();
+      const configuredAdminPassword = process.env.ADMIN_PASSWORD || "Admin@4913";
 
-      // Check admin credentials
-      if (
-        (identifier.toLowerCase() === "admin" && (cleanPassword === "admin" || cleanPassword === "admin123")) ||
-        (cleanPassword === "admin" || cleanPassword === "secret")
-      ) {
+      if (!identifier || !cleanPassword) {
+        return NextResponse.json(
+          { success: false, error: "Admin username and password are required." },
+          { status: 400 }
+        );
+      }
+
+      // Master admin account strictly requires the configured admin password (do not fall back to stale DB records)
+      if (identifier.toLowerCase() === "admin" || identifier.toLowerCase() === "admin@startupgen.ai") {
+        if (cleanPassword !== configuredAdminPassword) {
+          return NextResponse.json(
+            { success: false, error: "Invalid Admin Credentials or Unauthorized Role." },
+            { status: 403 }
+          );
+        }
+
+        try {
+          const usersCol = await getUsersCollection();
+          await usersCol.updateMany(
+            { $or: [{ username: /^admin$/i }, { email: "admin@startupgen.ai" }], role: "admin" },
+            { $set: { password: configuredAdminPassword, updatedAt: new Date().toISOString() } }
+          );
+        } catch {
+          // ignore if DB is offline in local mode
+        }
+
         const adminUser: User = {
           id: "usr-admin-master",
-          username: identifier.toLowerCase() === "admin" ? "admin" : identifier,
+          username: "admin",
           name: "Master Administrator",
           email: "admin@startupgen.ai",
           role: "admin",
@@ -267,6 +296,13 @@ export async function POST(req: NextRequest) {
           message: "Elevated Admin Access Granted",
           user: adminUser,
         });
+      }
+
+      if (cleanPassword === "admin" || cleanPassword === "admin123" || cleanPassword === "secret") {
+        return NextResponse.json(
+          { success: false, error: "Invalid Admin Credentials or Unauthorized Role." },
+          { status: 403 }
+        );
       }
 
       try {

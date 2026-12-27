@@ -88,7 +88,9 @@ export const SeekFundingModal: React.FC<SeekFundingModalProps> = ({
         useOfFunds: useOfFunds.trim(),
         pitchNotes: pitchNotes.trim(),
         contactEmail: contactEmail.trim(),
-        publishedAt: seekingFunding ? new Date().toISOString() : undefined,
+        publishedAt: seekingFunding
+          ? project?.fundingAsk?.publishedAt || new Date().toISOString()
+          : undefined,
       };
 
       const updatedProject: StartupProject = {

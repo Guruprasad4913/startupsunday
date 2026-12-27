@@ -687,7 +687,7 @@ export const CompareProjectsModal: React.FC<CompareProjectsModalProps> = ({
                               Market Sizing Comparison (TAM / SAM / SOM)
                             </h3>
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                              USD ($ Billions)
+                              Indian Rupees (₹ Crores)
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">
@@ -706,11 +706,17 @@ export const CompareProjectsModal: React.FC<CompareProjectsModalProps> = ({
                               />
                               <YAxis
                                 stroke="#64748b"
-                                tickFormatter={(val) => `$${val}B`}
-                                tick={{ fill: "#475569", fontSize: 11 }}
+                                tickFormatter={(val) => {
+                                  const cr = Math.round(Number(val) * 8350);
+                                  return cr >= 100000 ? `₹${(cr / 100000).toFixed(1)}L Cr` : `₹${cr.toLocaleString("en-IN")} Cr`;
+                                }}
+                                tick={{ fill: "#475569", fontSize: 10 }}
                               />
                               <Tooltip
-                                formatter={(val: any) => [`$${val}B`, "Estimated Volume"]}
+                                formatter={(val: any) => {
+                                  const cr = Math.round(Number(val) * 8350);
+                                  return [`₹${cr.toLocaleString("en-IN")} Crores`, "Estimated Volume"];
+                                }}
                                 contentStyle={{
                                   backgroundColor: "#ffffff",
                                   borderColor: "#cbd5e1",

@@ -81,7 +81,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
     resetForm();
     if (role === "admin") {
       setUsername("admin");
-      setPassword("admin");
+      setPassword("");
     } else if (role === "investor" && tab === "signin") {
       setUsername("investor");
       setPassword("investor");
@@ -211,14 +211,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-lg tracking-tight text-slate-900">
-                  Startup<span className="text-blue-600 font-extrabold">Gen</span>
+                  Belagavi<span className="text-blue-600 font-extrabold">Biz</span>
                 </span>
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">
-                  AI + API + Cloud
+                  Business Planner
                 </span>
               </div>
               <p className="text-xs text-slate-500 hidden sm:block">
-                14-Stage Institutional Startup Validation Platform
+                Simple Business Idea &amp; Local Competitor Checker
               </p>
             </div>
           </div>
@@ -288,21 +288,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
           {/* Left Column: Platform Showcase */}
           <div className="lg:col-span-6 space-y-6 text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-              <span>Full-Stack Venture Intelligence Engine</span>
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>Belagavi Business Planner</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-              Validate Venture Ideas with <br />
+              Plan Your Business in{" "}
               <span className="bg-gradient-to-r from-blue-700 via-indigo-600 to-teal-600 bg-clip-text text-transparent">
-                Institutional AI Precision
+                Belagavi Easily
               </span>
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Step through our end-to-end 14-stage engine: from geographic ecosystem signals and
-              competitor battlecards to the 82/100 AI Viability Score, MoSCoW MVP sprints, and cloud
-              architecture blueprints.
+              See which competitors already exist in your area, estimate your monthly costs and earnings, and get a simple step-by-step launch plan.
             </p>
 
             {/* Feature Cards Grid */}
@@ -312,9 +310,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">TAM / SAM / SOM Funnel</div>
+                  <div className="text-xs font-bold text-slate-900">Local Competitors</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    Live CAGR &amp; market sizing hierarchy
+                    See nearby shops, clinics &amp; coaching centers
                   </div>
                 </div>
               </div>
@@ -324,9 +322,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
                   <BarChart3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">82/100 Viability Engine</div>
+                  <div className="text-xs font-bold text-slate-900">Business Score &amp; Costs</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    5-factor algorithmic scoring &amp; verdict
+                    Check monthly expenses &amp; expected sales
                   </div>
                 </div>
               </div>
@@ -336,9 +334,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">MoSCoW MVP &amp; Sprints</div>
+                  <div className="text-xs font-bold text-slate-900">Step-by-Step Launch Plan</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    28-day launch plan &amp; 12-mo milestones
+                    Clear checklist for Day 1 and 12-month growth
                   </div>
                 </div>
               </div>
@@ -348,9 +346,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
                   <Globe className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Global Ecosystem Hubs</div>
+                  <div className="text-xs font-bold text-slate-900">Belagavi Area Map</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    14 regional startup talent indices
+                    Compare Tilakwadi, Udyambag, Camp &amp; more
                   </div>
                 </div>
               </div>
@@ -682,14 +680,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
                         </span>
                       )}
                       {selectedRole === "admin" && (
-                        <span
-                          className="text-[10px] text-amber-600 hover:underline cursor-pointer"
-                          onClick={() => {
-                            setUsername("admin");
-                            setPassword("admin");
-                          }}
-                        >
-                          Preset: admin / admin
+                        <span className="text-[10px] text-amber-600 font-medium">
+                          Restricted Access
                         </span>
                       )}
                       {authTab === "signup" && (

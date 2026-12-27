@@ -26,7 +26,7 @@ import {
   User,
   FounderNotification,
 } from "@/types";
-import { getSavedProjects, syncVaultWithDatabase, saveProjectToVault } from "@/lib/storage";
+import { getSavedProjects, getLocalRoleProjects, syncVaultWithDatabase, saveProjectToVault } from "@/lib/storage";
 import { getNotificationsForFounder, syncNotificationsWithDatabase } from "@/lib/notifications";
 import { FounderNotificationsModal } from "@/components/Notifications/FounderNotificationsModal";
 import { getLocationByCity } from "@/lib/location-data";
@@ -83,10 +83,10 @@ export default function Home() {
   const [loadingProgress, setLoadingProgress] = useState(25);
 
   const loadingStages = [
-    { title: "TAM, SAM & SOM Market Sizing", subtitle: "Extracting regional industry volume & rupee valuations..." },
-    { title: "Competitor Intelligence & Moats", subtitle: "Benchmarking alternatives & live web signals..." },
-    { title: "Cloud Topologies & Cost Projections", subtitle: "Synthesizing serverless architecture & pricing tiers..." },
-    { title: "14-Stage Institutional Viability Index", subtitle: "Assembling verified venture memorandum..." },
+    { title: "Checking Belagavi Market Size", subtitle: "Estimating local customer demand and yearly earnings..." },
+    { title: "Finding Nearby Competitors", subtitle: "Checking existing businesses in your selected Belagavi area..." },
+    { title: "Estimating Setup & Monthly Costs", subtitle: "Calculating starting costs, pricing, and monthly profit..." },
+    { title: "Preparing Your Business Plan", subtitle: "Putting together your simple step-by-step report..." },
   ];
 
   useEffect(() => {
@@ -156,8 +156,10 @@ export default function Home() {
             setCurrentUser(parsedUser);
             if (parsedUser.role === "admin") {
               setAdminView("dashboard");
+              setSavedProjects(getLocalRoleProjects(parsedUser));
             } else if (parsedUser.role === "investor") {
               setUserView("investor");
+              setSavedProjects(getLocalRoleProjects(parsedUser));
             } else {
               // For regular founders, load only their own saved projects
               const localProjects = getSavedProjects(parsedUser.username);
@@ -194,8 +196,10 @@ export default function Home() {
     }
     if (user.role === "admin") {
       setAdminView("dashboard");
+      setSavedProjects(getLocalRoleProjects(user));
     } else if (user.role === "investor") {
       setUserView("investor");
+      setSavedProjects(getLocalRoleProjects(user));
     } else {
       const localProjects = getSavedProjects(user.username);
       const hasProjects = localProjects.length > 0;
@@ -254,7 +258,7 @@ export default function Home() {
 
   const refreshVault = () => {
     if (!currentUser) return;
-    setSavedProjects(getSavedProjects(currentUser.username));
+    setSavedProjects(getLocalRoleProjects(currentUser));
     syncVaultWithDatabase(currentUser).then((projects) => {
       if (projects) setSavedProjects(projects);
     });
@@ -910,14 +914,14 @@ export default function Home() {
 
             {/* Step Progression Breadcrumb */}
             {currentStep >= 1 && currentUser?.role !== "investor" && !cameFromInvestorHub && (
-              <div className="no-print max-w-5xl mx-auto mb-8 p-3 sm:p-4 rounded-3xl bg-white border border-slate-200 shadow-sm flex items-center justify-between text-xs overflow-x-auto gap-2.5">
+              <div className="no-print max-w-5xl mx-auto mb-6 p-3 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between text-xs overflow-x-auto gap-2">
                 {[
-                  { num: 1, label: "1. Founder Vision", active: currentStep === 1, done: currentStep > 1 },
-                  { num: 2, label: "2. AI Concepts", active: currentStep === 2, done: currentStep > 2 },
-                  { num: 3, label: "3. Market Validation", active: currentStep === 3, done: currentStep > 3 },
-                  { num: 4, label: "4. Cloud & Viability", active: currentStep === 4, done: currentStep > 4 },
-                  { num: 5, label: "5. MVP & Roadmap", active: currentStep === 5, done: currentStep > 5 },
-                  { num: 6, label: "6. Venture Dossier", active: currentStep === 6, done: currentStep === 6 },
+                  { num: 1, label: "1. Your Idea", active: currentStep === 1, done: currentStep > 1 },
+                  { num: 2, label: "2. Pick a Plan", active: currentStep === 2, done: currentStep > 2 },
+                  { num: 3, label: "3. Competitors", active: currentStep === 3, done: currentStep > 3 },
+                  { num: 4, label: "4. Score & Costs", active: currentStep === 4, done: currentStep > 4 },
+                  { num: 5, label: "5. Launch Plan", active: currentStep === 5, done: currentStep > 5 },
+                  { num: 6, label: "6. Final Report", active: currentStep === 6, done: currentStep === 6 },
                 ].map((step, idx) => (
                   <div key={step.num} className="flex items-center gap-2 flex-shrink-0">
                     <button
@@ -969,7 +973,7 @@ export default function Home() {
                   <div className="flex items-center justify-between">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#243d78] text-[11px] font-bold">
                       <Sparkles className="w-3.5 h-3.5 animate-spin text-[#243d78]" />
-                      Turbo AI Engine Active
+                      Preparing Your Plan
                     </div>
                     <span className="text-xs font-mono font-bold text-slate-500">
                       {loadingProgress}%
@@ -983,10 +987,10 @@ export default function Home() {
                     </div>
                     <div className="space-y-1 min-w-0">
                       <h4 className="text-sm font-bold text-slate-900 truncate">
-                        {loadingStages[loadingStageIndex]?.title || "Synthesizing Institutional Validation"}
+                        {loadingStages[loadingStageIndex]?.title || "Checking Your Business Idea"}
                       </h4>
                       <p className="text-xs text-slate-500 truncate">
-                        {loadingStages[loadingStageIndex]?.subtitle || "Extracting real-time market signals..."}
+                        {loadingStages[loadingStageIndex]?.subtitle || "Finding local competitors and estimating costs..."}
                       </p>
                     </div>
                   </div>
@@ -1000,8 +1004,8 @@ export default function Home() {
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-slate-600 font-mono">
-                      <span>14-Stage Institutional Engine</span>
-                      <span className="text-emerald-700 font-bold">Ultra-fast (~2-4s)</span>
+                      <span>Belagavi Business Planner</span>
+                      <span className="text-emerald-700 font-bold">Ready in a few seconds</span>
                     </div>
                   </div>
                 </div>

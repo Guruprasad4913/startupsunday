@@ -20,6 +20,7 @@ import {
   Globe2,
   Percent,
   FileText,
+  Clock,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -31,6 +32,7 @@ import {
 import { StartupProject, User, InvestmentCommitment } from "@/types";
 import {
   getAllDealflow,
+  getSeekedTimestamp,
   getInvestorWatchlist,
   toggleInvestorWatchlist,
   getLocalCommitments,
@@ -66,7 +68,7 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
   const [dealSourceFilter, setDealSourceFilter] = useState<"all" | "founder" | "institutional">("all");
   const [minScore, setMinScore] = useState<number>(0);
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<"highestScore" | "highestTam" | "highestLtvCac" | "lowestCloudCost" | "newest">("highestScore");
+  const [sortBy, setSortBy] = useState<"newest" | "highestScore" | "highestTam" | "highestLtvCac" | "lowestCloudCost">("newest");
 
   // Watchlist & Commitments state
   const [watchlistIds, setWatchlistIds] = useState<string[]>([]);
@@ -141,9 +143,15 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
       return `₹${num.toLocaleString("en-IN")}`;
     };
 
+    const totalTamCrores = Math.round(totalTamNum * 8350);
+    const totalTamFormatted =
+      totalTamCrores >= 100000
+        ? `₹${(totalTamCrores / 100000).toFixed(1)}L Cr+`
+        : `₹${totalTamCrores.toLocaleString("en-IN")} Cr+`;
+
     return {
       totalDeals,
-      totalTamFormatted: `$${totalTamNum.toFixed(1)}B+`,
+      totalTamFormatted,
       totalFundingRequiredFormatted: formatRupeesCompact(totalFundingRequiredNum),
       avgScore,
       avgLtvCac: `${avgLtvCac}x`,
@@ -219,9 +227,24 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
         const bCost = parseFloat(b.feasibility?.cloudArchitecture?.estimatedMonthlyCloudCost?.mvp?.replace(/[^0-9.]/g, "") || "99999");
         return aCost - bCost;
       }
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      // Default ("newest"): Founder-seeked ideas first (newest seeked at #1), followed by curated deals (newest first)
+      const aIsCurated = a.id.startsWith("deal-");
+      const bIsCurated = b.id.startsWith("deal-");
+      if (aIsCurated !== bIsCurated) {
+        return aIsCurated ? 1 : -1;
+      }
+      return getSeekedTimestamp(b) - getSeekedTimestamp(a);
     });
   }, [allProjects, searchQuery, selectedDomain, dealSourceFilter, minScore, selectedLocation, sortBy]);
+
+  // Sequential numbering (#1, #2, #3...) in the order founders seeked funding (newest = #1)
+  const seekedOrderMap = useMemo(() => {
+    const map = new Map<string, number>();
+    allProjects.forEach((p, idx) => {
+      map.set(p.id, idx + 1);
+    });
+    return map;
+  }, [allProjects]);
 
   // Watchlist filtered projects
   const watchlistProjects = useMemo(() => {
@@ -266,34 +289,34 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
           <div className="space-y-3 max-w-2xl text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-white text-xs font-bold shadow-sm">
               <Coins className="w-3.5 h-3.5 text-blue-200" />
-              <span>Institutional Investor &amp; Stakeholder Pipeline</span>
+              <span>Investor Portal</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             </div>
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight">
-              Curated Venture{" "}
+              Startup Ideas Seeking{" "}
               <span className="text-blue-100 underline decoration-blue-300/40">
-                Dealflow Pipeline
+                Funding &amp; Partners
               </span>
             </h1>
 
             <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
-              Review 14-stage verified ventures, evaluate transparent founder capital requirements, inspect unit economics, and express investment interest with 1 click.
+              Browse checked business ideas, see how much funding each founder needs, check expected profits, and show your interest in 1 click.
             </p>
 
             {/* 3 Investor Key Pillars */}
             <div className="flex items-center gap-4 text-xs font-semibold pt-1 flex-wrap text-blue-100">
               <span className="flex items-center gap-1.5 text-emerald-300">
                 <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                <span>100% Institutionally Audited</span>
+                <span>Checked Business Plans</span>
               </span>
               <span className="flex items-center gap-1.5 text-teal-200">
                 <Coins className="w-4 h-4 text-teal-200" />
-                <span>Transparent Capital Asks</span>
+                <span>Clear Funding Amounts</span>
               </span>
               <span className="flex items-center gap-1.5 text-cyan-200">
                 <Zap className="w-4 h-4 text-cyan-200" />
-                <span>1-Click Soft-Commit</span>
+                <span>1-Click Show Interest</span>
               </span>
             </div>
           </div>
@@ -339,56 +362,56 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-left shadow-sm">
             <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
               <Briefcase className="w-3.5 h-3.5 text-[#243d78]" />
-              <span>Active Opportunities</span>
+              <span>Ideas Seeking Funding</span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-              {stats.totalDeals} Ventures
+              {stats.totalDeals} Ideas
             </div>
-            <div className="text-[10px] text-emerald-700 mt-0.5 font-semibold">100% Institutionally Vetted</div>
+            <div className="text-[10px] text-emerald-700 mt-0.5 font-semibold">Checked &amp; Verified</div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-left shadow-sm">
             <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
               <Coins className="w-3.5 h-3.5 text-teal-700" />
-              <span>Pipeline Capital Ask</span>
+              <span>Total Funding Needed</span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-[#243d78] mt-1">
               {stats.totalFundingRequiredFormatted}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Sum of Founder Asks</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Combined Founder Requests</div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-left shadow-sm">
             <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
               <Globe2 className="w-3.5 h-3.5 text-cyan-700" />
-              <span>Combined TAM</span>
+              <span>Total Market Size</span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
               {stats.totalTamFormatted}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Aggregated Market Sizing</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Combined Market Value</div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-left shadow-sm">
             <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
               <Award className="w-3.5 h-3.5 text-amber-600" />
-              <span>Avg Viability Score</span>
+              <span>Average Business Score</span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
               {stats.avgScore}/100
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">5-Factor Algorithmic Score</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">5-Part Score Check</div>
           </div>
 
           <div className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-white border-2 border-emerald-500 text-left shadow-sm">
             <div className="flex items-center gap-1.5 text-emerald-700 text-[11px] font-bold">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Soft Commits Logged</span>
+              <span>Your Interest Offers</span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">
               {stats.totalCommittedFormatted}
             </div>
-            <div className="text-[10px] text-slate-600 mt-0.5">{commitments.length} Active Inquiries</div>
+            <div className="text-[10px] text-slate-600 mt-0.5">{commitments.length} Active Offers</div>
           </div>
         </div>
       </div>
@@ -406,7 +429,7 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
-            <span>Curated Dealflow ({filteredProjects.length})</span>
+            <span>All Business Ideas ({filteredProjects.length})</span>
           </button>
 
           <button
@@ -419,7 +442,7 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             }`}
           >
             <Star className="w-3.5 h-3.5" />
-            <span>Watchlist &amp; Due Diligence ({watchlistProjects.length})</span>
+            <span>Saved Watchlist ({watchlistProjects.length})</span>
           </button>
 
           <button
@@ -432,7 +455,7 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>My Soft Commits &amp; Interest ({commitments.length})</span>
+            <span>My Interest &amp; Offers ({commitments.length})</span>
           </button>
 
           <button
@@ -445,13 +468,13 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             }`}
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>Valuation &amp; Equity Lab</span>
+            <span>Deal Share Calculator</span>
           </button>
         </div>
 
         {activeTab === "deals" && (
           <div className="text-xs text-slate-600">
-            Showing <span className="font-bold text-slate-900">{filteredProjects.length}</span> of {allProjects.length} validated venture deals
+            Showing <span className="font-bold text-slate-900">{filteredProjects.length}</span> of {allProjects.length} checked business ideas
           </div>
         )}
       </div>
@@ -476,13 +499,17 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                 <div className="p-6 rounded-3xl bg-white border border-slate-200 relative overflow-hidden group shadow-sm">
                   <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                     <div className="space-y-3 max-w-2xl text-left">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold uppercase tracking-wider border border-amber-200 flex items-center gap-1">
-                          <Flame className="w-3 h-3 text-amber-600" />
-                          <span>Deal of the Week · Outlier Conviction</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#243d78] text-white text-[10px] font-extrabold uppercase tracking-wider border border-[#12224d] flex items-center gap-1">
+                          <Flame className="w-3 h-3 text-amber-300" />
+                          <span>#1 · Newest Seeked Idea</span>
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#243d78] text-[10px] font-bold border border-blue-200">
                           {spotlightProject.selectedIdea.domain}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold border border-slate-200 flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-slate-500" />
+                          <span>Seeked {new Date(getSeekedTimestamp(spotlightProject)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
                         </span>
                       </div>
 
@@ -592,11 +619,11 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                   onChange={(e: any) => setSortBy(e.target.value)}
                   className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-[#243d78] transition"
                 >
+                  <option value="newest">Newest Seeked First (#1, #2, #3...)</option>
                   <option value="highestScore">Viability Score (High to Low)</option>
                   <option value="highestTam">Market TAM (Large to Small)</option>
                   <option value="highestLtvCac">Highest LTV : CAC Ratio</option>
                   <option value="lowestCloudCost">Lowest MVP Cloud Burn</option>
-                  <option value="newest">Most Recently Validated</option>
                 </select>
               </div>
             </div>
@@ -719,10 +746,19 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredProjects.map((project) => {
+              {filteredProjects.map((project, idx) => {
                 const isWatchlisted = watchlistIds.includes(project.id);
                 const score = project.feasibility?.overallScore || 80;
                 const loc = project.targetLocation || project.founderProfile?.targetLocation;
+                const seekedNum = seekedOrderMap.get(project.id) ?? idx + 1;
+                const seekedTs = getSeekedTimestamp(project);
+                const seekedDateLabel = seekedTs
+                  ? new Date(seekedTs).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "";
 
                 // Guaranteed clear funding ask for every venture
                 const fundingAsk = project.fundingAsk?.seekingFunding
@@ -741,10 +777,20 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                     onClick={() => onSelectProject(project)}
                     className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-[#243d78]/50 hover:shadow-md transition flex flex-col justify-between shadow-sm cursor-pointer text-left relative"
                   >
-                    {/* Card Top: Badges & Bookmark */}
+                    {/* Card Top: Numbered Order, Badges & Bookmark */}
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] border shadow-sm ${
+                              seekedNum === 1
+                                ? "bg-[#243d78] text-white border-[#12224d]"
+                                : "bg-blue-50 text-[#243d78] border-blue-200"
+                            }`}
+                            title={`Seeked order #${seekedNum} (newest first)`}
+                          >
+                            #{seekedNum}{seekedNum === 1 ? " Newest" : ""}
+                          </span>
                           {!project.id.startsWith("deal-") ? (
                             <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[10px] border border-amber-200 flex items-center gap-1 shadow-sm">
                               <Zap className="w-3 h-3 text-amber-600 fill-amber-600" />
@@ -830,25 +876,25 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                       {/* 4 Metric Chips from Founder Report */}
                       <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                         <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-                          <span className="text-[10px] text-slate-500 block font-medium">TAM Opportunity</span>
+                          <span className="text-[10px] text-slate-500 block font-medium">Total Market Size</span>
                           <span className="font-bold text-slate-900">
                             {project.validation.tam.value}
                           </span>
                         </div>
                         <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-                          <span className="text-[10px] text-slate-500 block font-medium">LTV:CAC Ratio</span>
+                          <span className="text-[10px] text-slate-500 block font-medium">Sales vs. Ad Ratio</span>
                           <span className="font-bold text-[#243d78]">
                             {project.feasibility?.revenueModel?.keyUnitEconomics?.ltvCacRatio || "5.2x"}
                           </span>
                         </div>
                         <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-                          <span className="text-[10px] text-slate-500 block font-medium">Gross Margin</span>
+                          <span className="text-[10px] text-slate-500 block font-medium">Profit Margin</span>
                           <span className="font-bold text-indigo-700">
                             {project.feasibility?.revenueModel?.keyUnitEconomics?.grossMargin || "78%"}
                           </span>
                         </div>
                         <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-                          <span className="text-[10px] text-slate-500 block font-medium">MVP Cloud Cost</span>
+                          <span className="text-[10px] text-slate-500 block font-medium">Monthly Setup Cost</span>
                           <span className="font-bold text-amber-700">
                             {project.feasibility?.cloudArchitecture?.estimatedMonthlyCloudCost?.mvp || "₹15,000/mo"}
                           </span>
@@ -856,13 +902,20 @@ export const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                       </div>
 
                       {/* Founder Info & Verification */}
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-                        <span>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200 gap-2">
+                        <span className="truncate">
                           Founder: <strong className="text-slate-800">{project.username || "Verified Founder"}</strong>
                         </span>
-                        <span className="text-emerald-700 font-semibold truncate max-w-[130px]">
-                          {project.selectedIdea.innovationMoat ? "★ Deep Moat" : "Standard Model"}
-                        </span>
+                        {seekedDateLabel ? (
+                          <span className="text-slate-600 font-semibold flex items-center gap-1 flex-shrink-0">
+                            <Clock className="w-3 h-3 text-[#243d78]" />
+                            <span>Seeked {seekedDateLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="text-emerald-700 font-semibold truncate max-w-[130px]">
+                            {project.selectedIdea.innovationMoat ? "★ Deep Moat" : "Standard Model"}
+                          </span>
+                        )}
                       </div>
                     </div>
 

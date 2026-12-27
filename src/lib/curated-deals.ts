@@ -1096,7 +1096,15 @@ export const CURATED_DEALS: StartupProject[] = [
   },
 ];
 
+// Helper to get the timestamp when a startup seeked investor funding
+export function getSeekedTimestamp(project: StartupProject): number {
+  const raw = project.fundingAsk?.publishedAt || project.updatedAt || project.createdAt;
+  const parsed = raw ? new Date(raw).getTime() : 0;
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 // Helper to combine live saved projects with curated deals (deduplicating by ID)
+// Displays founder-seeked ideas first (newest seeked at #1), followed by curated deals (newest first)
 export function getAllDealflow(savedProjects: StartupProject[] = []): StartupProject[] {
   const map = new Map<string, StartupProject>();
 
@@ -1118,9 +1126,14 @@ export function getAllDealflow(savedProjects: StartupProject[] = []): StartupPro
   });
 
   return Array.from(map.values()).sort((a, b) => {
-    const scoreA = a.feasibility?.overallScore || 0;
-    const scoreB = b.feasibility?.overallScore || 0;
-    return scoreB - scoreA;
+    const aIsCurated = a.id.startsWith("deal-");
+    const bIsCurated = b.id.startsWith("deal-");
+    if (aIsCurated !== bIsCurated) {
+      return aIsCurated ? 1 : -1;
+    }
+    const timeDiff = getSeekedTimestamp(b) - getSeekedTimestamp(a);
+    if (timeDiff !== 0) return timeDiff;
+    return (b.feasibility?.overallScore || 0) - (a.feasibility?.overallScore || 0);
   });
 }
 

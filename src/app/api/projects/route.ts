@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
 
     const projects = await col
       .find(query, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
+      .sort({ "fundingAsk.publishedAt": -1, updatedAt: -1, createdAt: -1 })
       .toArray();
 
     return NextResponse.json({

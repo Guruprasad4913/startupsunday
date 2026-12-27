@@ -40,6 +40,7 @@ interface BelagaviGoogleMapProps {
   onSelectCompetitor?: (competitor: BelagaviCompetitor) => void;
   compact?: boolean;
   mapOnly?: boolean;
+  ideaContext?: string;
 }
 
 export const BelagaviGoogleMap: React.FC<BelagaviGoogleMapProps> = ({
@@ -50,6 +51,7 @@ export const BelagaviGoogleMap: React.FC<BelagaviGoogleMapProps> = ({
   onSelectCompetitor,
   compact = false,
   mapOnly = false,
+  ideaContext,
 }) => {
   const [selectedSector, setSelectedSector] = useState<
     "food" | "education" | "healthcare" | "construction"
@@ -69,8 +71,8 @@ export const BelagaviGoogleMap: React.FC<BelagaviGoogleMapProps> = ({
   // Compute filtered competitors based on sector and area
   const currentAreaTerm = customAreaQuery.trim() || selectedAreaId;
   const { competitors, isExactAreaMatch } = useMemo(() => {
-    return filterBelagaviCompetitors(selectedSector, currentAreaTerm);
-  }, [selectedSector, currentAreaTerm]);
+    return filterBelagaviCompetitors(selectedSector, currentAreaTerm, ideaContext);
+  }, [selectedSector, currentAreaTerm, ideaContext]);
 
   const inAreaCompetitors = useMemo(
     () => competitors.filter((c) => c.isDirectAreaMatch),

@@ -28,6 +28,7 @@ export interface BelagaviCompetitor {
   ourDifferentiation: string;
   fundingOrScale: string;
   googleMapsQuery: string;
+  courseTags?: string[];
   isDirectAreaMatch?: boolean;
   distanceKm?: number;
   nearbyAreaImpactNote?: string;
@@ -568,6 +569,158 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
     keyDrivers: "Presence of VTU State Headquarters, KLE Academy of Higher Education, and 25+ colleges with over 100,000 students.",
     competitors: [
       {
+        id: "arena-animation-tilakwadi",
+        name: "Arena Animation & Multimedia Belagavi",
+        brand: "Arena Animation",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "tilakwadi",
+        type: "Direct",
+        locality: "Tilakwadi / Congress Rd",
+        lat: 15.8412,
+        lng: 74.5048,
+        address: "Congress Road, Near 1st Railway Gate, Tilakwadi, Belagavi 590006",
+        strengths: "Recognized animation, VFX, graphic design, and UI/UX certificate courses with hands-on computer studio labs.",
+        weaknesses: "High franchise course fees, crowded batch sizes, and slower updates for modern generative AI design workflows.",
+        ourDifferentiation: "Small-batch studio mentoring, real local client portfolio projects, and affordable monthly fee plans.",
+        fundingOrScale: "Leading design & animation coaching center",
+        googleMapsQuery: "Arena Animation Tilakwadi Belagavi",
+        courseTags: ["design", "animation", "vfx", "graphic", "uiux", "multimedia", "creative", "coaching"],
+      },
+      {
+        id: "dreamzone-design-tilakwadi",
+        name: "DreamZone School of Creative Studies",
+        brand: "DreamZone Belagavi",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "tilakwadi",
+        type: "Direct",
+        locality: "Tilakwadi / Congress Rd",
+        lat: 15.8421,
+        lng: 74.5032,
+        address: "Deshmukh Road, Tilakwadi, Belagavi 590006",
+        strengths: "Structured coaching in fashion design, interior design, graphic design, and CAD software.",
+        weaknesses: "Limited weekend flexi-batches for college students and working learners, less focus on 2D/3D animation reels.",
+        ourDifferentiation: "Flexible evening & weekend studio access with live portfolio critique and freelance job support.",
+        fundingOrScale: "Creative & design coaching academy",
+        googleMapsQuery: "DreamZone Tilakwadi Belagavi",
+        courseTags: ["design", "interior", "fashion", "graphic", "cad", "creative", "coaching"],
+      },
+      {
+        id: "maac-multimedia-camp",
+        name: "Creative Multimedia, 3D & VFX Coaching Academy",
+        brand: "Belagavi Multimedia Academy",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "camp",
+        type: "Direct",
+        locality: "Camp & College Road",
+        lat: 15.8558,
+        lng: 74.5038,
+        address: "College Road, Camp, Belagavi 590001",
+        strengths: "Hands-on training in 3D modeling, video editing, Blender, Maya, and motion graphics right near major colleges.",
+        weaknesses: "Mostly desktop lab exercises without personal studio mentorship or local brand design internships.",
+        ourDifferentiation: "Project-first learning where students design real branding, reels, and animations for Belagavi businesses.",
+        fundingOrScale: "Multimedia & 3D animation coaching center",
+        googleMapsQuery: "College Road Camp Belagavi animation institute",
+        courseTags: ["design", "animation", "vfx", "multimedia", "3d", "creative", "coaching"],
+      },
+      {
+        id: "cadd-centre-udyambag",
+        name: "CADD Centre & Product Design Training Belagavi",
+        brand: "CADD Centre",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "udyambag",
+        type: "Direct",
+        locality: "Udyambag & Machhe",
+        lat: 15.8142,
+        lng: 74.4848,
+        address: "Khanapur Road, Udyambag, Belagavi 590008",
+        strengths: "Strong technical design coaching for AutoCAD, SolidWorks, 3D product modeling, and interior drafting.",
+        weaknesses: "Focused heavily on industrial/mechanical CAD rather than visual storytelling, illustration, or UI/UX design.",
+        ourDifferentiation: "Blends visual design, digital sketching, animation, and portfolio building for creative careers.",
+        fundingOrScale: "Technical & CAD design coaching franchise",
+        googleMapsQuery: "CADD Centre Udyambag Belagavi",
+        courseTags: ["design", "cad", "3d", "architecture", "interior", "tech", "coaching"],
+      },
+      {
+        id: "kalamandir-art-shahapur",
+        name: "Kala Mandir Fine Arts & Design Entrance Studio",
+        brand: "Kala Mandir Studio",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "khade-bazar",
+        type: "Direct",
+        locality: "Khade Bazar / Shahapur",
+        lat: 15.8555,
+        lng: 74.5108,
+        address: "Shahapur Main Road, Near Khade Bazar, Belagavi 590003",
+        strengths: "Popular coaching for sketching, drawing, painting, and NATA / NID / UCEED design entrance exams.",
+        weaknesses: "Mainly paper-and-pencil traditional coaching with very little digital illustration, animation, or UI/UX software training.",
+        ourDifferentiation: "Combines traditional sketching fundamentals with digital tablet drawing, animation, and modern design tools.",
+        fundingOrScale: "Art & design entrance coaching institute",
+        googleMapsQuery: "Drawing Art Coaching Shahapur Belagavi",
+        courseTags: ["design", "art", "drawing", "sketching", "creative", "coaching", "k12"],
+      },
+      {
+        id: "nehru-nagar-design-skill-hub",
+        name: "Nehru Nagar Digital Design & Multimedia Classes",
+        brand: "Nehru Nagar Design Hub",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "nehru-nagar",
+        type: "Direct",
+        locality: "Nehru Nagar / JNMC",
+        lat: 15.8848,
+        lng: 74.5156,
+        address: "Sector 2, Nehru Nagar, Belagavi 590010",
+        strengths: "Convenient neighborhood computer graphics, Photoshop, CorelDraw, and poster design coaching for local students.",
+        weaknesses: "Outdated syllabus focused on basic print graphics rather than animation, UI/UX, motion reels, and portfolio prep.",
+        ourDifferentiation: "Modern studio environment teaching Figma, UI/UX, motion graphics, and industry-ready creative portfolios.",
+        fundingOrScale: "Neighborhood design & computer coaching center",
+        googleMapsQuery: "Computer Graphics Institute Nehru Nagar Belagavi",
+        courseTags: ["design", "graphic", "multimedia", "creative", "coaching", "skill"],
+      },
+      {
+        id: "aptech-uiux-camp",
+        name: "Aptech & Digital Media Design Institute",
+        brand: "Aptech Creative",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "camp",
+        type: "Direct",
+        locality: "Camp & College Road",
+        lat: 15.8568,
+        lng: 74.5042,
+        address: "Club Road / College Road Junction, Camp, Belagavi 590001",
+        strengths: "Long-standing coaching center offering web design, graphic multimedia, and coding foundation courses.",
+        weaknesses: "Generic multi-course center with less specialized creative studio mentoring or animation showreel coaching.",
+        ourDifferentiation: "Dedicated design-only studio school with personal mentor feedback and agency-style team projects.",
+        fundingOrScale: "Established multimedia & IT coaching center",
+        googleMapsQuery: "Aptech Computer Education Camp Belagavi",
+        courseTags: ["design", "uiux", "multimedia", "graphic", "tech", "coding", "coaching"],
+      },
+      {
+        id: "belagavi-art-design-sadashiv",
+        name: "Belagavi School of Art, Design & Multimedia",
+        brand: "Belagavi Design School",
+        sector: "education",
+        sectorLabel: "Education",
+        areaId: "sadashiv-nagar",
+        type: "Direct",
+        locality: "Sadashiv Nagar / Civil Hospital",
+        lat: 15.8648,
+        lng: 74.5142,
+        address: "Sadashiv Nagar Main Road, Belagavi 590001",
+        strengths: "Central-city creative classes covering visual arts, graphic layout, craft workshops, and weekend hobby batches.",
+        weaknesses: "Small classroom setup with limited animation workstations and no structured job or freelance placement program.",
+        ourDifferentiation: "Dedicated high-spec creative workstations, structured placement prep, and real client showcase events.",
+        fundingOrScale: "Independent art & design coaching school",
+        googleMapsQuery: "Art Design Classes Sadashiv Nagar Belagavi",
+        courseTags: ["design", "art", "creative", "multimedia", "animation", "coaching"],
+      },
+      {
         id: "allen-belagavi-tilakwadi",
         name: "Allen & Aakash Test Prep Centers Tilakwadi",
         brand: "Allen / Aakash Coaching",
@@ -584,6 +737,7 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         ourDifferentiation: "Personalized adaptive AI tutor analyzing individual mock test mistakes with instant step-by-step doubt clearing in Kannada/Marathi/English.",
         fundingOrScale: "National corporate coaching franchise centers",
         googleMapsQuery: "Allen Career Institute Tilakwadi Belagavi",
+        courseTags: ["jee-neet", "science", "coaching", "test-prep"],
       },
       {
         id: "rpd-ske-tilakwadi",
@@ -602,6 +756,7 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         ourDifferentiation: "College-integrated full-stack AI sprint labs and remote tech internship placement engine.",
         fundingOrScale: "Autonomous educational society (6,000+ students)",
         googleMapsQuery: "RPD College Tilakwadi Belagavi",
+        courseTags: ["degree", "college", "general", "pu"],
       },
       {
         id: "kle-academy-higher-education",
@@ -617,9 +772,10 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         address: "JNMC Campus, Nehru Nagar, Belagavi, Karnataka 590010",
         strengths: "Century-old prestige, world-class medical, dental, and health sciences infrastructure, unmatched regional trust.",
         weaknesses: "Higher tuition fee bands, bureaucratic institutional approval cycles, limited agile micro-credentials for emerging AI skills.",
-        ourDifferentiation: "Affordable AI & cloud-native vocational sprint certifications, practical hands-on labs, and guaranteed startup placement tracks.",
+        ourDifferentiation: "Affordable vocational sprint certifications, practical hands-on labs, and guaranteed placement tracks.",
         fundingOrScale: "Premier Deemed University with 10,000+ campus students",
         googleMapsQuery: "KLE University Nehru Nagar Belagavi",
+        courseTags: ["medical", "dental", "university", "healthcare-edu"],
       },
       {
         id: "jnmc-medical-academy",
@@ -635,9 +791,10 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         address: "KLE Centenary Campus, Nehru Nagar, Belagavi 590010",
         strengths: "Top-ranked medical training college in India with high surgical case volume.",
         weaknesses: "Intensive offline coursework, limited simulation software for medical licensing exam prep.",
-        ourDifferentiation: "Interactive 3D anatomical VR simulation software and USMLE/NEXT exam question-bank app.",
+        ourDifferentiation: "Interactive 3D anatomical simulation software and medical exam prep app.",
         fundingOrScale: "National top-tier medical institute",
         googleMapsQuery: "JNMC Medical College Belagavi",
+        courseTags: ["medical", "mbbs", "healthcare-edu"],
       },
       {
         id: "vtu-machhe",
@@ -653,9 +810,10 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         address: "Jnana Sangama, Machhe, Belagavi, Karnataka 590018",
         strengths: "Apex governing university for 200+ Karnataka engineering colleges, massive state funding, extensive central research labs.",
         weaknesses: "Curriculum changes take multi-year senate approvals, predominantly theoretical semester testing rather than practical builder portfolios.",
-        ourDifferentiation: "Live GitHub portfolio-building platform partnering with colleges for immediate job-ready DevOps & full-stack engineering cohorts.",
+        ourDifferentiation: "Live portfolio-building platform partnering with colleges for immediate job-ready cohorts.",
         fundingOrScale: "State Technological University headquarters",
         googleMapsQuery: "VTU Jnana Sangama Belagavi",
+        courseTags: ["engineering", "tech", "university"],
       },
       {
         id: "kls-git-belagavi",
@@ -669,11 +827,12 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         lat: 15.8152,
         lng: 74.486,
         address: "Jnana Ganga, Khanapur Road, Udyambag, Belagavi 590008",
-        strengths: "Autonomous engineering institute with strong local alumni network across Pune, Bengaluru, and US foundry/machining corporations.",
+        strengths: "Autonomous engineering institute with strong local alumni network across Pune, Bengaluru, and US corporations.",
         weaknesses: "On-campus physical attendance model with minimal hybrid or remote learning flexibility for working professionals.",
-        ourDifferentiation: "Evening & weekend hybrid executive skilling academy for working engineers in Udyambag foundries to upskill in Robotics & IoT.",
+        ourDifferentiation: "Evening & weekend hybrid skilling academy for students and working professionals in Udyambag.",
         fundingOrScale: "Autonomous engineering institution with 4,500+ active students",
         googleMapsQuery: "KLS Gogte Institute of Technology Belagavi",
+        courseTags: ["engineering", "tech", "robotics", "stem", "college"],
       },
       {
         id: "st-pauls-college-rd",
@@ -688,10 +847,11 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         lng: 74.505,
         address: "College Road, Camp, Belagavi 590001",
         strengths: "Prime central accessibility, established reputation for Arts, Science, Commerce, and PU colleges.",
-        weaknesses: "Outdated computer labs, absence of AI/data analytics specializations, traditional lecture-hall pedagogy.",
-        ourDifferentiation: "Co-curricular career accelerator installing modern AI labs in campuses with industry-sponsored internships.",
+        weaknesses: "Outdated computer labs, absence of modern digital specializations, traditional lecture-hall pedagogy.",
+        ourDifferentiation: "Co-curricular career accelerator installing modern practical labs with industry-sponsored projects.",
         fundingOrScale: "5,000+ enrolled undergraduate students",
         googleMapsQuery: "College Road Belagavi",
+        courseTags: ["degree", "college", "commerce", "arts"],
       },
       {
         id: "bims-paramedical-sadashiv",
@@ -710,6 +870,7 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         ourDifferentiation: "Digital clinical skill simulations and standardized hospital training app.",
         fundingOrScale: "Government autonomous educational institute",
         googleMapsQuery: "BIMS Sadashiv Nagar Belagavi",
+        courseTags: ["medical", "nursing", "paramedical", "healthcare-edu"],
       },
       {
         id: "kakati-rural-polytechnic",
@@ -725,9 +886,10 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         address: "Industrial Corridor, Kakati, Belagavi 591113",
         strengths: "Vocational training center for industrial mechanics, welders, and logistics operators.",
         weaknesses: "Manual paper testing, no digital tracking of industrial placement records.",
-        ourDifferentiation: "App-based verified apprenticeship matching connecting certified trainees with NH-48 logistics hubs.",
+        ourDifferentiation: "App-based verified apprenticeship matching connecting certified trainees with local employers.",
         fundingOrScale: "Regional vocational technical training center",
         googleMapsQuery: "Kakati Industrial Area Belagavi",
+        courseTags: ["vocational", "skill", "technical", "coaching", "cad"],
       },
       {
         id: "shahapur-commerce-academy",
@@ -743,9 +905,10 @@ export const BELAGAVI_SECTORS: Record<"food" | "education" | "healthcare" | "con
         address: "Shahapur Road, Near Ganpat Galli, Belagavi 590003",
         strengths: "Dominant coaching for trade accounting, Tally, and CA foundation courses for merchant families.",
         weaknesses: "Outdated manual ledger exercises, no cloud ERP or modern FinTech modules.",
-        ourDifferentiation: "Modern Cloud Accounting & GST AI certification platform with real client ledger projects.",
+        ourDifferentiation: "Modern Cloud Accounting & GST certification platform with real client ledger projects.",
         fundingOrScale: "Local commerce tutorial institute (1,200+ annual students)",
         googleMapsQuery: "Shahapur Belagavi",
+        courseTags: ["commerce", "accounting", "coaching", "skill"],
       },
     ],
   },
@@ -1200,12 +1363,143 @@ export function normalizeBelagaviAreaQuery(rawQuery?: string): string {
   return clean;
 }
 
+export function filterRelevantEducationCompetitors(
+  competitors: BelagaviCompetitor[],
+  ideaContext?: string
+): BelagaviCompetitor[] {
+  if (!ideaContext || !ideaContext.trim()) return competitors;
+  const ctx = ideaContext.toLowerCase();
+
+  // 1. Design, animation, art, multimedia, UI/UX, fashion, interior, CAD courses
+  const isDesignOrCreative =
+    ctx.includes("design") ||
+    ctx.includes("animat") ||
+    ctx.includes("vfx") ||
+    ctx.includes("graphic") ||
+    ctx.includes("ui/ux") ||
+    ctx.includes("uiux") ||
+    ctx.includes("figma") ||
+    ctx.includes("sketch") ||
+    ctx.includes("fine art") ||
+    ctx.includes("art ") ||
+    ctx.includes("paint") ||
+    ctx.includes("draw") ||
+    ctx.includes("fashion") ||
+    ctx.includes("interior") ||
+    ctx.includes("multimedia") ||
+    ctx.includes("kalakriti") ||
+    ctx.includes("creative") ||
+    ctx.includes("nata") ||
+    ctx.includes("nid") ||
+    ctx.includes("3d");
+
+  if (isDesignOrCreative) {
+    const matched = competitors.filter((c) =>
+      (c.courseTags || []).some((t) =>
+        ["design", "animation", "vfx", "graphic", "uiux", "multimedia", "creative", "cad", "art", "interior", "fashion"].includes(t)
+      )
+    );
+    if (matched.length > 0) return matched;
+  }
+
+  // 2. Medical, MBBS, NEET, Nursing, Paramedical courses
+  const isMedicalEducation =
+    ctx.includes("medical") ||
+    ctx.includes("mbbs") ||
+    ctx.includes("neet") ||
+    ctx.includes("nursing") ||
+    ctx.includes("paramedical") ||
+    ctx.includes("dental") ||
+    ctx.includes("clinical") ||
+    ctx.includes("anatomy");
+
+  if (isMedicalEducation) {
+    const matched = competitors.filter((c) =>
+      (c.courseTags || []).some((t) => ["medical", "mbbs", "nursing", "paramedical", "healthcare-edu", "jee-neet"].includes(t))
+    );
+    if (matched.length > 0) return matched;
+  }
+
+  // 3. Coding, STEM, Robotics, Maker Labs, Software courses
+  const isStemOrTech =
+    ctx.includes("robot") ||
+    ctx.includes("stem") ||
+    ctx.includes("maker") ||
+    ctx.includes("coding") ||
+    ctx.includes("programming") ||
+    ctx.includes("software") ||
+    ctx.includes("electronics") ||
+    ctx.includes("3d print") ||
+    ctx.includes("iot");
+
+  if (isStemOrTech) {
+    const matched = competitors.filter(
+      (c) =>
+        !(c.courseTags || []).some((t) => ["medical", "mbbs", "nursing", "paramedical", "healthcare-edu"].includes(t)) &&
+        (c.courseTags || []).some((t) => ["tech", "coding", "robotics", "stem", "cad", "coaching", "engineering", "multimedia"].includes(t))
+    );
+    if (matched.length > 0) return matched;
+  }
+
+  // 4. Commerce / Accounting / Tally / CA coaching
+  const isCommerce =
+    ctx.includes("commerce") ||
+    ctx.includes("account") ||
+    ctx.includes("tally") ||
+    ctx.includes("gst") ||
+    ctx.includes("finance") ||
+    ctx.includes("ca ");
+
+  if (isCommerce) {
+    const matched = competitors.filter(
+      (c) =>
+        !(c.courseTags || []).some((t) => ["medical", "mbbs", "nursing", "paramedical", "healthcare-edu"].includes(t)) &&
+        (c.courseTags || []).some((t) => ["commerce", "accounting", "coaching", "degree"].includes(t))
+    );
+    if (matched.length > 0) return matched;
+  }
+
+  // 5. General coaching / skill classes (exclude unrelated medical/nursing colleges unless explicitly medical)
+  const isCoachingOrSkill =
+    ctx.includes("coach") ||
+    ctx.includes("tuition") ||
+    ctx.includes("academy") ||
+    ctx.includes("training") ||
+    ctx.includes("course") ||
+    ctx.includes("studio") ||
+    ctx.includes("class") ||
+    ctx.includes("skill");
+
+  if (isCoachingOrSkill) {
+    const nonMedical = competitors.filter(
+      (c) => !(c.courseTags || []).some((t) => ["medical", "mbbs", "nursing", "paramedical", "healthcare-edu"].includes(t))
+    );
+    if (nonMedical.length > 0) return nonMedical;
+  }
+
+  return competitors;
+}
+
 export function filterBelagaviCompetitors(
   sectorKey: "food" | "education" | "healthcare" | "construction",
-  areaQuery: string
+  areaQuery: string,
+  ideaContext?: string
 ): { competitors: BelagaviCompetitor[]; isExactAreaMatch: boolean } {
-  const allSectorComps = BELAGAVI_SECTORS[sectorKey]?.competitors || [];
+  const rawSectorComps = BELAGAVI_SECTORS[sectorKey]?.competitors || [];
+  const allSectorComps =
+    sectorKey === "education"
+      ? filterRelevantEducationCompetitors(rawSectorComps, ideaContext)
+      : rawSectorComps;
   const normalizedAreaId = normalizeBelagaviAreaQuery(areaQuery);
+
+  const sectorAudienceNoun =
+    sectorKey === "education"
+      ? "students and course enrollments"
+      : sectorKey === "healthcare"
+      ? "patients and clinic visits"
+      : sectorKey === "construction"
+      ? "builders and project contracts"
+      : "customers, walk-ins, and orders";
 
   if (!normalizedAreaId || normalizedAreaId === "all") {
     return {
@@ -1241,7 +1535,7 @@ export function filterBelagaviCompetitors(
         ...c,
         isDirectAreaMatch: true,
         distanceKm: dist,
-        nearbyAreaImpactNote: `Immediate in-locality rival located directly in ${c.locality} (~${dist} km). Direct threat for same-neighborhood walk-ins, daily footfall, and local customer base.`,
+        nearbyAreaImpactNote: `Located right in ${c.locality} (~${dist} km away). Competes directly for the same local ${sectorAudienceNoun}.`,
       };
     });
 
@@ -1255,7 +1549,7 @@ export function filterBelagaviCompetitors(
           ...c,
           isDirectAreaMatch: false,
           distanceKm: dist,
-          nearbyAreaImpactNote: `Located in ${c.locality} (~${dist} km away). Significant destination establishment that can draw high-intent diners, weekend footfalls, or delivery orders away from ${matchedArea?.name || "your area"}.`,
+          nearbyAreaImpactNote: `Located nearby in ${c.locality} (~${dist} km away). Can attract ${sectorAudienceNoun} from ${matchedArea?.name || "your area"}.`,
         };
       })
       .sort((a, b) => (a.distanceKm || 0) - (b.distanceKm || 0));
@@ -1276,7 +1570,7 @@ export function filterBelagaviCompetitors(
         ...c,
         isDirectAreaMatch: false,
         distanceKm: dist,
-        nearbyAreaImpactNote: `Located in ${c.locality} (~${dist} km away). Key destination player in Belagavi.`,
+        nearbyAreaImpactNote: `Located in ${c.locality} (~${dist} km away). Established option in Belagavi.`,
       };
     }),
     isExactAreaMatch: false,
