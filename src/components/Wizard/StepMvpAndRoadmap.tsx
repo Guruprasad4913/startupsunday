@@ -49,12 +49,19 @@ export const StepMvpAndRoadmap: React.FC<StepMvpAndRoadmapProps> = ({
     (idea.businessType || "").toLowerCase().includes("software") ||
     (idea.businessType || "").toLowerCase().includes("saas");
 
-  const activeTimeframe = feasibility.mvpRecommendation?.timeframe || profile?.timeframe || (feasibility.mvpRecommendation?.timelineWeeks ? `${feasibility.mvpRecommendation.timelineWeeks} Weeks` : "1-3 Months Full Beta");
+  const activeTimeframe =
+    profile?.timeframe ||
+    feasibility.mvpRecommendation?.timeframe ||
+    (feasibility.mvpRecommendation?.timelineWeeks
+      ? `${feasibility.mvpRecommendation.timelineWeeks} Weeks`
+      : "1-3 Months Full Beta");
   const tfLower = activeTimeframe.toLowerCase();
 
-  const is2Week = tfLower.includes("2-week") || tfLower.includes("2 week") || tfLower.includes("14") || tfLower.includes("rapid mvp") || feasibility.mvpRecommendation?.timelineWeeks === 2;
-  const is30Day = tfLower.includes("30-day") || tfLower.includes("30 day") || tfLower.includes("4-week") || tfLower.includes("4 week") || tfLower.includes("pilot launch") || feasibility.mvpRecommendation?.timelineWeeks === 4;
-  const is6Month = tfLower.includes("6 month") || tfLower.includes("enterprise") || tfLower.includes("24 week") || tfLower.includes("180") || feasibility.mvpRecommendation?.timelineWeeks === 24;
+  const is2Week = tfLower.includes("2-week") || tfLower.includes("2 week") || tfLower.includes("14") || tfLower.includes("rapid mvp") || (!profile?.timeframe && feasibility.mvpRecommendation?.timelineWeeks === 2);
+  const is30Day = tfLower.includes("30-day") || tfLower.includes("30 day") || tfLower.includes("4-week") || tfLower.includes("4 week") || tfLower.includes("pilot launch") || (!profile?.timeframe && feasibility.mvpRecommendation?.timelineWeeks === 4);
+  const is6Month = tfLower.includes("6 month") || tfLower.includes("enterprise") || tfLower.includes("24 week") || tfLower.includes("180") || (!profile?.timeframe && feasibility.mvpRecommendation?.timelineWeeks === 24);
+
+  const displayWeeks = is2Week ? 2 : is30Day ? 4 : is6Month ? 24 : (feasibility.mvpRecommendation?.timelineWeeks || 10);
 
   let timelineDaysText = "60 - 90 Days";
   let timelineWeeksText = `${feasibility.mvpRecommendation?.timelineWeeks || 10} Weeks to Open`;
@@ -308,9 +315,15 @@ export const StepMvpAndRoadmap: React.FC<StepMvpAndRoadmapProps> = ({
       {/* Top Header & Navigation */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#243d78] text-xs font-semibold mb-2">
-            <Rocket className="w-3.5 h-3.5" />
-            Step 5 of 6: Step-by-Step Launch Plan &amp; Growth
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#243d78] text-xs font-semibold">
+              <Rocket className="w-3.5 h-3.5" />
+              Step 5 of 6: Step-by-Step Launch Plan &amp; Growth
+            </div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Selected Launch Period: {activeTimeframe}</span>
+            </div>
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
             Your Launch &amp; Growth Plan for <span className="text-[#243d78]">{idea.name}</span>
@@ -442,14 +455,15 @@ export const StepMvpAndRoadmap: React.FC<StepMvpAndRoadmapProps> = ({
         <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
             <span className="flex items-center gap-1.5 text-slate-800">
-              <Clock className="w-4 h-4 text-[#243d78]" /> Ready to Open In
+              <Clock className="w-4 h-4 text-[#243d78]" /> Selected Launch Period
             </span>
             <span className="text-[10px] bg-blue-50 text-[#243d78] border border-blue-200 px-1.5 py-0.5 rounded font-mono font-medium">
-              {mvp.timelineWeeks} Weeks
+              {displayWeeks} Weeks
             </span>
           </div>
-          <div className="text-2xl font-black text-slate-900">{timelineDaysText}</div>
+          <div className="text-lg sm:text-xl font-black text-slate-900 leading-snug">{activeTimeframe}</div>
           <p className="text-[11px] text-slate-600 leading-snug">
+            <strong className="text-emerald-700">{timelineDaysText}:</strong>{" "}
             {is2Week
               ? "Fast 2-week plan to test demand and serve your very first customers."
               : is30Day
@@ -566,9 +580,10 @@ export const StepMvpAndRoadmap: React.FC<StepMvpAndRoadmapProps> = ({
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center flex-shrink-0 shadow-sm">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                Goal Opening Time
+                Selected Launch Period
               </span>
-              <span className="text-2xl font-black text-emerald-700 mt-0.5 block">{timelineDaysText}</span>
+              <span className="text-xl sm:text-2xl font-black text-emerald-700 mt-0.5 block">{timelineDaysText}</span>
+              <span className="text-[11px] text-[#243d78] font-semibold block mt-0.5">{activeTimeframe}</span>
               <span className="text-[10px] text-emerald-600 font-medium">{targetSpeedBadge}</span>
             </div>
           </div>

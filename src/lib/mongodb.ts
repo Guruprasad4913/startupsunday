@@ -60,6 +60,20 @@ export async function getUsersCollection(
   return db.collection("users");
 }
 
+export async function getFoundersCollection(
+  customUri?: string
+): Promise<Collection<any>> {
+  const { db } = await connectToDatabase(customUri);
+  return db.collection("founders");
+}
+
+export async function getInvestorsCollection(
+  customUri?: string
+): Promise<Collection<any>> {
+  const { db } = await connectToDatabase(customUri);
+  return db.collection("investors");
+}
+
 export async function testMongoConnection(
   customUri?: string
 ): Promise<{

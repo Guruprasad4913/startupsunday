@@ -390,6 +390,8 @@ export async function generateCloudFeasibility(
           const { mvpRecommendation, businessRoadmap } = buildMvpAndRoadmap(idea, profile, isNonTech);
           if (!report.mvpRecommendation) report.mvpRecommendation = mvpRecommendation;
           if (!report.businessRoadmap) report.businessRoadmap = businessRoadmap;
+        } else if (profile.timeframe) {
+          report.mvpRecommendation.timeframe = profile.timeframe;
         }
         setCache(memoryCache.feasibility, cacheKey, report);
         return report;
@@ -2134,6 +2136,7 @@ export function buildMvpAndRoadmap(
   const tf = (profile.timeframe || "").toLowerCase();
 
   const is2Week = tf.includes("2-week") || tf.includes("2 week") || tf.includes("14") || tf.includes("rapid mvp");
+  const is30Day = tf.includes("30-day") || tf.includes("30 day") || tf.includes("4-week") || tf.includes("4 week") || tf.includes("pilot launch");
   const is6Month = tf.includes("6 month") || tf.includes("enterprise") || tf.includes("24 week") || tf.includes("180");
 
   if (is2Week) {
@@ -2330,6 +2333,169 @@ export function buildMvpAndRoadmap(
               ],
           keyMetrics: isNonTech ? "₹30L Monthly Run-Rate · 3 Hubs" : "₹32L MRR · 80% Gross Margin",
           fundingGoal: "₹8 Crore - ₹20 Crore Seed / Pre-Series A",
+          status: "Planned",
+        },
+      ],
+    };
+
+    return { mvpRecommendation, businessRoadmap };
+  }
+
+  if (is30Day) {
+    const mvpRecommendation: MVPRecommendation = {
+      mvpName: `${idea.name} 30-Day Pilot Launch`,
+      timelineWeeks: 4,
+      timeframe: profile.timeframe || "30-Day Pilot Launch",
+      coreValueProposition: isNonTech
+        ? "A focused 30-day pilot opening: get key local permits, set up your starter workspace, and serve your first paying customers in Belagavi within 4 weeks."
+        : "A clean 4-week pilot product solving your customers' primary problem with working billing and core workflow live in 30 days.",
+      featureBacklog: {
+        mustHave: isNonTech
+          ? [
+              "Confirmed raw material suppliers & starter equipment",
+              "Clean starter workspace & basic shop/safety licenses",
+              "WhatsApp booking/ordering & UPI QR payment counter",
+              "First 25–50 paying local customers in Belagavi",
+            ]
+          : [
+              "Core user onboarding & clean main workflow",
+              "Secure user login and saved records",
+              "Simple UPI / online payment integration",
+              "Feedback collection from initial pilot users",
+            ],
+        shouldHave: [
+          "Repeat customer membership or follow-up reminders",
+          "Neat packaging, signboard, and Google Maps listing",
+          "Weekly revenue and expense tracking sheet",
+        ],
+        couldHave: [
+          "Bulk B2B or institutional tie-ups",
+          "Second neighborhood branch expansion",
+          "Staff training handbook for scaling",
+        ],
+      },
+      recommendedStack: isNonTech
+        ? {
+            frontend: "Shop counter, phone booking & WhatsApp catalog",
+            backend: "Daily order tracking & stock checklist",
+            database: "Simple billing & customer record system",
+            aiModel: "Daily demand & delivery planning",
+            lowCodeAccelerators: [
+              "UPI / QR code & card payments",
+              "WhatsApp Business for order bills & updates",
+              "Zoho / Tally for simple GST billing",
+            ],
+          }
+        : {
+            frontend: "Next.js web app & mobile-friendly UI",
+            backend: "Serverless API endpoints",
+            database: "PostgreSQL / MongoDB database",
+            aiModel: "Gemini API smart assistant",
+            lowCodeAccelerators: ["Clerk/NextAuth login", "Razorpay UPI checkout"],
+          },
+      fourWeekSprintPlan: [
+        {
+          week: 1,
+          periodLabel: "Week 01",
+          daysLabel: "Days 1 - 7",
+          title: "Suppliers, Setup & Licenses",
+          goals: [
+            "Lock in key suppliers, equipment quotes & starter location",
+            "Start Shop Act / GST / sector registration paperwork",
+            "Confirm pricing and service packages",
+          ],
+          deliverable: "Suppliers locked & basic registrations underway",
+        },
+        {
+          week: 2,
+          periodLabel: "Week 02",
+          daysLabel: "Days 8 - 14",
+          title: "Workspace Prep & Payment Counter",
+          goals: [
+            "Prepare starter counter/clinic/classroom setup",
+            "Set up UPI QR code billing and WhatsApp Business",
+            "List your business on Google Maps for your Belagavi area",
+          ],
+          deliverable: "Starter space ready to accept orders & payments",
+        },
+        {
+          week: 3,
+          periodLabel: "Week 03",
+          daysLabel: "Days 15 - 21",
+          title: "Soft Opening & First Trial Buyers",
+          goals: [
+            "Invite first 20–25 local customers with introductory offer",
+            "Collect honest feedback and refine service speed",
+            "Share photos & reviews in local WhatsApp groups",
+          ],
+          deliverable: "First paying customers served & early feedback collected",
+        },
+        {
+          week: 4,
+          periodLabel: "Week 04",
+          daysLabel: "Days 22 - 30",
+          title: "Full 30-Day Pilot Opening",
+          goals: [
+            "Open full daily hours across your chosen Belagavi area",
+            "Follow up with Week 3 buyers for repeat bookings",
+            "Review Month 1 sales vs expenses and plan Month 2 growth",
+          ],
+          deliverable: "Steady daily pilot running cleanly within 30 days",
+        },
+      ],
+    };
+
+    const businessRoadmap: BusinessRoadmap = {
+      phases: [
+        {
+          phase: 1,
+          title: "30-Day Pilot Launch",
+          timeframe: "Days 1 - 30",
+          milestones: [
+            "Set up starter space, equipment & local registrations",
+            "Serve first 25–50 paying local customers",
+            "Collect reviews and confirm pricing fit",
+          ],
+          keyMetrics: "₹1L - ₹2.5L Pilot Sales · 25+ Buyers",
+          fundingGoal: "Self-Funded / Small Starter Capital",
+          status: "Active",
+        },
+        {
+          phase: 2,
+          title: "Build Regular Repeat Customers",
+          timeframe: "Months 2 - 4",
+          milestones: [
+            "Launch monthly repeat passes / referral offers",
+            "Optimize daily costs and vendor pricing",
+            "Reach ₹3.5L - ₹5L monthly sales",
+          ],
+          keyMetrics: "45%+ Repeat Rate · Break-Even Cashflow",
+          fundingGoal: "₹10L - ₹25L Expansion / Angel",
+          status: "Upcoming",
+        },
+        {
+          phase: 3,
+          title: "Expand Across Belagavi Areas",
+          timeframe: "Months 5 - 8",
+          milestones: [
+            "Add corporate / school / institutional tie-ups",
+            "Hire and train 2–3 additional staff members",
+            "Cross ₹10L+ monthly revenue",
+          ],
+          keyMetrics: "₹10L+ Monthly Sales · Profitable Ops",
+          fundingGoal: "₹50L - ₹1 Cr Growth Capital",
+          status: "Planned",
+        },
+        {
+          phase: 4,
+          title: "Second Branch & Regional Growth",
+          timeframe: "Months 9 - 12",
+          milestones: [
+            "Open second outlet or expand capacity across nearby hubs",
+            "Cross ₹25L+ monthly revenue",
+          ],
+          keyMetrics: "2+ Locations · Steady Monthly Profit",
+          fundingGoal: "Internal Profits / Bank & Angel Growth",
           status: "Planned",
         },
       ],

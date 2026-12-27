@@ -260,6 +260,26 @@ export async function syncVaultWithDatabase(
     const data = await res.json();
     if (data.success && Array.isArray(data.projects)) {
       const local = getLocalRoleProjects(user);
+      const remoteIds = new Set((data.projects as StartupProject[]).map((p) => p.id));
+
+      // Push any local-only browser projects up to MongoDB for true two-way sync
+      const localOnly = local.filter((p) => p && p.id && p.selectedIdea && !remoteIds.has(p.id));
+      if (localOnly.length > 0) {
+        await Promise.allSettled(
+          localOnly.map((p) =>
+            fetch("/api/projects", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                project: p,
+                username: p.username || user.username,
+                userId: p.userId || user.id || user._id,
+              }),
+            })
+          )
+        );
+      }
+
       const projectMap = new Map<string, StartupProject>();
       local.forEach((p) => projectMap.set(p.id, p));
       data.projects.forEach((p: StartupProject) => projectMap.set(p.id, p));
@@ -273,6 +293,8 @@ export async function syncVaultWithDatabase(
       if (user.role !== "investor" && user.role !== "admin") {
         const userKey = getVaultStorageKey(user.username);
         localStorage.setItem(userKey, JSON.stringify(merged));
+      } else if (user.role === "admin") {
+        localStorage.setItem(getVaultStorageKey("admin"), JSON.stringify(merged));
       }
       return merged;
     }

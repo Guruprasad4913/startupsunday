@@ -39,6 +39,7 @@ import {
   Legend,
 } from "recharts";
 import { User, StartupProject } from "@/types";
+import { saveProjectToVault } from "@/lib/storage";
 
 interface AdminDashboardProps {
   currentUser: User | null;
@@ -46,7 +47,7 @@ interface AdminDashboardProps {
   onSelectProject: (p: StartupProject) => void;
   onSwitchToWizard: () => void;
   onSignOut: () => void;
-  onRefreshData: () => void;
+  onRefreshData: () => void | Promise<void>;
 }
 
 const PIE_COLORS = ["#3b82f6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#6366f1"];
@@ -72,6 +73,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [pingLatency, setPingLatency] = useState<number | null>(14);
   const [isPinging, setIsPinging] = useState(false);
 
@@ -190,149 +193,159 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  // Seed Demo Startup if empty
+  // Seed Demo Startup (saves to MongoDB + browser cache and refreshes metrics)
   const handleSeedDemoData = async () => {
+    if (isSeeding) return;
+    setIsSeeding(true);
     try {
+      const now = new Date().toISOString();
       const demoProject: StartupProject = {
         id: `proj-demo-${Date.now()}`,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
         userId: currentUser?.id || currentUser?._id || "usr-admin-master",
         username: currentUser?.username || "admin",
         founderProfile: {
           domains: ["Food & Beverages"],
-          skills: ["Culinary Operations", "Hospitality Management"],
-          targetAudience: "Urban Professionals & Coffee Enthusiasts",
+          businessType: "Food & Beverage / Cafe & Dining",
+          skills: ["Hospitality Management", "Local Marketing"],
+          targetAudience: "College Students & Working Professionals in Belagavi",
           budget: "₹15,00,000 - ₹50,00,000 (Seed Angel)",
           timeframe: "1-3 Months Full Beta",
-          customContext: "Specialty single-origin micro-roastery and cold brew taproom sourcing directly from Western Ghats estates.",
+          targetArea: "Tilakwadi / Congress Rd",
+          customContext: "Specialty single-origin coffee roastery and fresh snack cafe sourcing directly from Western Ghats estates.",
         },
         selectedIdea: {
-          id: "idea-demo-1",
-          name: "Malaprabha Artisan Roastery",
-          tagline: "Single-Origin Specialty Micro-Roastery & Farm-to-Cup Experience Lounge",
+          id: `idea-demo-${Date.now()}`,
+          name: "Specialty Coffee Micro-Roastery & Cafe",
+          tagline: "Fresh Single-Origin Roasted Coffee & Cold Brew Cafe in Belagavi",
           domain: "Food & Beverages",
-          problemStatement: "Belagavi professionals and students lack an authentic third-wave specialty cafe offering micro-lot roasts and collaborative work lounges.",
-          solution: "A local micro-roastery cafe featuring certified ethical bean sourcing, batch drum roasting on-site, and zero-waste cold brew taprooms.",
+          businessType: "Food & Beverage / Cafe & Dining",
+          problemStatement: "Belagavi coffee lovers and students only have generic commercial coffee chains with stale pre-ground beans.",
+          solution: "A local micro-roastery cafe offering freshly roasted Chikmagalur and Kodagu estate coffee beans, cold brews, and snack counter dining.",
           targetPersona: {
-            title: "Urban Professionals & Coffee Enthusiasts",
-            painPoints: ["Generic commercial coffee chains", "No specialty bean traceability", "Crowded legacy dining"],
-            willingnessToPay: "₹220 - ₹450 per beverage or bean pack",
+            title: "College Students, Families & Working Adults in Tilakwadi",
+            painPoints: ["Overpriced commercial cafe chains", "Stale pre-ground coffee", "Lack of relaxed study/work seating"],
+            willingnessToPay: "₹180 - ₹450 per visit or bean pack",
           },
-          whyNow: "Growing demand for artisanal third-wave coffee experiences across tier-2 educational hubs.",
-          innovationMoat: "Exclusive direct micro-lot contracts with Chikmagalur & Kodagu planters.",
-          tags: ["Food & Beverages", "Artisan Coffee", "Belagavi", "Direct Trade"],
-          initialFeasibilityScore: 92,
+          whyNow: "Growing cafe culture among college students and remote workers in Belagavi.",
+          innovationMoat: "Direct estate bean sourcing and fresh daily in-store batch roasting.",
+          tags: ["Food & Beverages", "Specialty Coffee", "Cafe Culture", "Belagavi"],
+          initialFeasibilityScore: 91,
         },
         allIdeas: [],
         validation: {
-          ideaId: "idea-demo-1",
-          tam: { value: "₹42,000 Crores", numBillions: 5.1, description: "Total Indian MSME accounting software market" },
-          sam: { value: "₹9,200 Crores", numBillions: 1.1, description: "Direct B2B mid-market software spend" },
-          som: { value: "₹450 Crores", numBillions: 0.055, description: "Targetable Year 1-3 reachable customer cohort" },
-          cagr: "24.6% Annual Growth Rate",
-          marketSummary: "High urgency market with structural compliance tailwinds.",
+          ideaId: `idea-demo-${Date.now()}`,
+          tam: { value: "₹42,000 Crores", numBillions: 5.1, description: "Indian specialty cafe and roasted coffee retail market" },
+          sam: { value: "₹9,200 Crores", numBillions: 1.1, description: "Karnataka & tier-2 city cafe and takeaway demand" },
+          som: { value: "₹450 Crores", numBillions: 0.055, description: "Target Belagavi and nearby city cafe catchment over 3 years" },
+          cagr: "18.5% Annual Growth Rate",
+          marketSummary: "Strong local student and working professional demand for fresh specialty coffee at accessible pricing.",
           competitors: [
             {
-              name: "ClearTax",
+              name: "Cafe Ajanta / Third-Wave Outlets",
               type: "Direct",
-              strengths: "Large enterprise distribution",
-              weaknesses: "Static workflow, lack of autonomous AI anomaly detection",
-              ourDifferentiation: "Multi-agent autonomous reconciliation",
-              fundingOrScale: "Series C (₹1,150 Cr)",
+              strengths: "Established street location and loyal older customers",
+              weaknesses: "Standard menu, limited specialty roasted beans or subscriptions",
+              ourDifferentiation: "Fresh in-house roasting and comfortable study/work tables",
+              fundingOrScale: "Local Belagavi chain",
             },
           ],
           realTimeTrends: [
             {
-              source: "Ministry of Finance / GSTN",
-              headline: "Mandatory e-invoicing threshold expansion covers mid-market Indian enterprises",
+              source: "Karnataka Retail & Hospitality Tracker",
+              headline: "Tier-2 cities seeing 25%+ annual growth in neighborhood specialty cafes",
               sentiment: "Bullish",
-              growthSignal: "Regulatory compulsion driving B2B SaaS adoption",
+              growthSignal: "Strong repeat footfall from students and remote workers",
             },
           ],
           targetSegments: [
             {
-              segment: "Mid-Market B2B Distributors",
-              sizeShare: "42%",
+              segment: "College Students & Remote Workers",
+              sizeShare: "50%",
               urgency: "High",
-              salesCycle: "2-4 Weeks",
+              salesCycle: "Daily Walk-in",
             },
           ],
         },
         feasibility: {
           overallScore: 91,
-          technicalScore: 93,
-          marketScore: 89,
+          technicalScore: 92,
+          marketScore: 90,
           financialScore: 91,
-          regulatoryScore: 90,
+          regulatoryScore: 89,
           executionScore: 92,
           verdict: "Strong Go",
-          verdictSummary: "Outstanding unit economics, high buyer willingness to pay, and strong regulatory driver.",
+          verdictSummary: "High daily repeat demand in Tilakwadi with healthy cafe gross margins and fast payback.",
           radarData: [
-            { subject: "Technical Feasibility", score: 93, fullMark: 100 },
-            { subject: "Market Size & Growth", score: 89, fullMark: 100 },
-            { subject: "Financial Viability", score: 91, fullMark: 100 },
-            { subject: "Regulatory Alignment", score: 90, fullMark: 100 },
-            { subject: "Execution Speed", score: 92, fullMark: 100 },
+            { subject: "Setup Ease", score: 92, fullMark: 100 },
+            { subject: "Market Demand", score: 90, fullMark: 100 },
+            { subject: "Profit Margin", score: 91, fullMark: 100 },
+            { subject: "Licenses & Rules", score: 89, fullMark: 100 },
+            { subject: "Launch Speed", score: 92, fullMark: 100 },
           ],
           cloudArchitecture: {
-            recommendedProvider: "AWS",
-            compute: "AWS ECS Fargate & Lambda Serverless",
-            database: "Amazon DocumentDB (MongoDB-compatible) + Redis",
-            aiInference: "Amazon Bedrock (Claude 3.5 Sonnet)",
-            storageAndCDN: "Amazon S3 + CloudFront",
+            recommendedProvider: "Kitchen, Counter POS & Delivery Tools",
+            compute: "Espresso Machine, Grinder, Display Fridge & Prep Counter",
+            database: "Counter Billing POS & Daily Stock Ledger",
+            aiInference: "Daily Fresh Roast Batch Planning & Customer Loyalty",
+            storageAndCDN: "Clean Cafe Seating, Packaging & Takeaway Desk",
             thirdPartyAPIs: [
-              { name: "GSTN Sandbox API", purpose: "Automated GSTR-2B & invoice reconciliation", costTier: "Pay-as-you-go" },
-              { name: "Setu Account Aggregator", purpose: "Real-time bank statement verification", costTier: "₹3 per pull" },
+              { name: "Petpooja / DotPe Counter POS", purpose: "Fast counter billing & daily sales tracking", costTier: "₹1,200 / mo" },
+              { name: "PhonePe / Razorpay UPI QR", purpose: "Instant counter & table QR payments", costTier: "Free QR / ~2% online" },
             ],
             diagramComponents: [
-              { category: "Frontend & Edge", name: "Next.js App", details: "Responsive Dashboard", cloudIcon: "aws" },
-              { category: "API Gateway & Auth", name: "API Gateway", details: "JWT & Rate Limiting", cloudIcon: "aws" },
-              { category: "AI & Core Compute", name: "Python Swarm", details: "Reconciliation Engine", cloudIcon: "ai" },
-              { category: "Database & Storage", name: "MongoDB Atlas", details: "Multi-tenant Clusters", cloudIcon: "db" },
-              { category: "3rd-Party APIs", name: "GST Portal", details: "Live Compliance Sync", cloudIcon: "api" },
+              { category: "1. Kitchen Setup", name: "Coffee Gear & Cold Storage", details: "Espresso setup, roaster, grinder & clean prep counter.", cloudIcon: "aws" },
+              { category: "2. Shop & Seating", name: "Clean Counter & Cafe Area", details: "Welcoming signboard, seating for 24, and takeaway desk.", cloudIcon: "db" },
+              { category: "3. Team & Hygiene", name: "Barista, Helper & FSSAI Hygiene", details: "Trained barista staff following clean food safety norms.", cloudIcon: "ai" },
+              { category: "4. Billing & Stock", name: "Counter POS & UPI QR", details: "Quick bill printing, QR payment & bean inventory.", cloudIcon: "api" },
+              { category: "5. Delivery & Repeat", name: "WhatsApp & Loyalty Packs", details: "Weekly bean packs & Swiggy/Zomato parcel orders.", cloudIcon: "api" },
             ],
             estimatedMonthlyCloudCost: {
-              mvp: "₹12,500",
-              growth: "₹48,000",
-              scale: "₹1,85,000",
+              mvp: "₹1,200 - ₹3,500 / month",
+              growth: "₹3,500 - ₹8,500 / month",
+              scale: "₹8,500 - ₹18,000 / month",
             },
           },
           revenueModel: {
-            primaryModel: "B2B SaaS Subscription (Tiered)",
+            primaryModel: "Counter Beverages, Snacks & Monthly Coffee Subscriptions",
             pricingTiers: [
-              { tier: "Starter", price: "₹9,999", billing: "/ month", features: ["Up to 500 invoices/mo", "GST filing"] },
-              { tier: "Growth", price: "₹24,999", billing: "/ month", features: ["Unlimited matching", "Multi-bank API"], highlighted: true },
+              { tier: "Single Cup & Snack", price: "₹220", billing: "/ order", features: ["Fresh brewed coffee", "Baked snack combo"] },
+              { tier: "Monthly Bean & Coffee Pass", price: "₹1,499", billing: "/ month", features: ["250g fresh roast pack", "10 cafe coffees/mo"], highlighted: true },
             ],
             projectedRunway: [
-              { month: "Month 1", revenue: 50000, cost: 75000, users: 5 },
-              { month: "Month 3", revenue: 200000, cost: 120000, users: 18 },
-              { month: "Month 6", revenue: 650000, cost: 240000, users: 45 },
-              { month: "Month 12", revenue: 2200000, cost: 580000, users: 120 },
+              { month: "M1", revenue: 180000, cost: 115000, users: 450 },
+              { month: "M3", revenue: 320000, cost: 170000, users: 800 },
+              { month: "M6", revenue: 560000, cost: 265000, users: 1400 },
+              { month: "M12", revenue: 950000, cost: 420000, users: 2400 },
             ],
             keyUnitEconomics: {
-              cacEstimate: "₹8,500",
-              ltvEstimate: "₹1,45,000",
-              ltvCacRatio: "17.0x",
-              grossMargin: "86%",
+              cacEstimate: "₹250",
+              ltvEstimate: "₹4,800",
+              ltvCacRatio: "19.2x",
+              grossMargin: "68%",
             },
           },
           risksAndMitigations: [
             {
-              risk: "GST portal schema changes",
+              risk: "High shop rent near Congress Rd",
               severity: "Medium",
               probability: "Medium",
-              mitigation: "Automated adapter versioning and webhook retry backoff",
+              mitigation: "Start with compact 400 sq ft express counter and build parcel + bean pack repeat sales",
             },
           ],
           goNextSteps: [
-            "Complete Account Aggregator sandbox integration with Setu",
-            "Onboard 5 design partner CFOs for closed beta testing",
-            "Implement automated GSTR-2B discrepancy resolution heuristic swarm",
+            "Finalize shop spot near Tilakwadi / Congress Rd and apply for FSSAI license",
+            "Source trial roasted coffee beans directly from Chikmagalur estates",
+            "Set up UPI QR counter billing and launch opening week sample tasting",
           ],
         },
       };
 
-      await fetch("/api/projects", {
+      // Save locally first so browser vault stays in sync even offline
+      await saveProjectToVault(demoProject, currentUser);
+
+      const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -341,12 +354,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           userId: demoProject.userId,
         }),
       });
+      const data = await res.json().catch(() => ({}));
 
-      setStatusMessage("Demo Project successfully created and seeded into MongoDB!");
-      setTimeout(() => setStatusMessage(""), 3000);
-      onRefreshData();
+      await Promise.resolve(onRefreshData());
+      await loadAdminData();
+
+      if (res.ok && data.success) {
+        setStatusMessage("Demo Report seeded into MongoDB & saved to local cache!");
+      } else {
+        setStatusMessage("Demo Report added to local cache (MongoDB offline or unreachable).");
+      }
+      setTimeout(() => setStatusMessage(""), 4000);
     } catch (err: any) {
-      alert("Failed to seed demo data: " + err.message);
+      alert("Failed to seed demo data: " + (err?.message || "Unknown error"));
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  // Resynchronize all projects between MongoDB and browser cache
+  const handleSyncVault = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await Promise.resolve(onRefreshData());
+      await loadAdminData();
+      setStatusMessage("Vault synchronized cleanly between MongoDB and browser cache!");
+      setTimeout(() => setStatusMessage(""), 3500);
+    } catch (err: any) {
+      alert("Sync Vault failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setIsSyncing(false);
     }
   };
 
@@ -1142,9 +1180,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <button
                   onClick={handleSeedDemoData}
-                  className="px-3 py-1.5 rounded-lg bg-[#243d78] hover:bg-[#1a2d5a] text-white font-semibold transition cursor-pointer shadow-sm border border-[#12224d]"
+                  disabled={isSeeding}
+                  className="px-3 py-1.5 rounded-lg bg-[#243d78] hover:bg-[#1a2d5a] text-white font-semibold transition cursor-pointer shadow-sm border border-[#12224d] disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  Seed Data
+                  {isSeeding ? "Seeding..." : "Seed Data"}
                 </button>
               </div>
 
@@ -1167,10 +1206,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="text-[11px] text-slate-500">Resynchronize all projects between MongoDB and browser cache</div>
                 </div>
                 <button
-                  onClick={onRefreshData}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer shadow-sm"
+                  onClick={handleSyncVault}
+                  disabled={isSyncing}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer shadow-sm disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  Sync Vault
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-[#243d78]" : ""}`} />
+                  <span>{isSyncing ? "Syncing..." : "Sync Vault"}</span>
                 </button>
               </div>
             </div>

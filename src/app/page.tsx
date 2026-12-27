@@ -256,12 +256,11 @@ export default function Home() {
     handleRestart();
   };
 
-  const refreshVault = () => {
+  const refreshVault = async () => {
     if (!currentUser) return;
     setSavedProjects(getLocalRoleProjects(currentUser));
-    syncVaultWithDatabase(currentUser).then((projects) => {
-      if (projects) setSavedProjects(projects);
-    });
+    const projects = await syncVaultWithDatabase(currentUser);
+    if (projects) setSavedProjects(projects);
   };
 
   const handleSaveApiKey = (key: string) => {
@@ -495,7 +494,7 @@ export default function Home() {
   const handleProceedToCloudFeasibility = async () => {
     if (!profile || !selectedIdea || !validation) return;
 
-    const cacheKey = `${selectedIdea.id || selectedIdea.name}_${selectedIdea.domain}_${profile.budget || ""}`;
+    const cacheKey = `${selectedIdea.id || selectedIdea.name}_${selectedIdea.domain}_${profile.budget || ""}_${profile.timeframe || ""}`;
     if (clientFeasibilityCache[cacheKey]) {
       setFeasibility(clientFeasibilityCache[cacheKey]);
       setCurrentStep(4);

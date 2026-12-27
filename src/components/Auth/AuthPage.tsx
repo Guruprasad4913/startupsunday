@@ -134,6 +134,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLoginSuccess, onOpenHelp }
             action: "login",
             username: cleanUname,
             password: cleanPass,
+            role: selectedRole,
           }),
         });
 
